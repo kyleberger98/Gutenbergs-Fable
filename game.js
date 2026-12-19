@@ -1,20 +1,20 @@
 const main=document.querySelector('main'), modal=document.querySelector('dialog')
 const heroes=[
   ['Knight',48,'#923529','Sun Guard','Start each turn with 2 block.','bash','wall'],
-  ['Wizard',36,'#2c4675','Moonfire','Burn deals 2 extra damage each turn it triggers.','ember','veil'],
-  ['Thief',40,'#345744','Sleight of Hand','Each card after your second deals 4 extra damage.','shiv','dash']
+  ['Wizard',44,'#2c4675','Moonfire','Burn deals 2 extra damage each turn it triggers.','ember','veil'],
+  ['Thief',36,'#345744','Sleight of Hand','Each card after your second deals 4 extra damage.','shiv','dash']
 ]
 // Each intent gives its label, base damage and animation.
 const beasts={
- wolf:['Briar Wolf',34,[['Claw',7,'claw'],['Bite',10,'claw'],['Snap',5,'claw']],'Its bite is strongest on the second turn.'],
- hare:['Hedge Bowman',28,[['Bolt',11,'boltShot'],['Reload',0,'reload'],['Volley',13,'volley']],'Block the first bolt. Strike while he reloads.'],
- boar:['Bramble Boar',40,[['Paw ground',0,'windup'],['Charge',16,'charge'],['Tusk',8,'gore']],'It paws the earth before a heavy charge.'],
- goose:['Pike Goose',32,[['Jab',5,'thrust'],['Thrust',8,'thrust'],['Skewer',13,'thrust']],'Each thrust grows stronger until the third.'],
- axeman:['Crown Axeman',49,[['Axe',10,'axe'],['Hook',7,'axe'],['Cleave',14,'axe']],'His third blow is the one to guard.'],
- snail:['Siege Snail',52,[['Fortify',0,'fortify'],['Boulder',17,'stone'],['Crush',10,'charge']],'Raises 8 armor for the turn after Fortify. Burn passes through.'],
- bishop:['Hollow Bishop',43,[['Tithe',8,'drain'],['Judgment',14,'lightning'],['Tithe',8,'drain']],'Tithe heals him for up to 4 damage that gets past your block.'],
- griffin:['Redwing',47,[['Talons',12,'claw'],['Ascend',0,'rise'],['Dive',22,'dive']],'Redwing takes flight before diving. Save your strongest defense for the landing.'],
- dragon:['The Crown Eater',88,[['Fire',12,'breath'],['Bite',16,'claw'],['Claw',8,'claw'],['Inferno',19,'breath']],'The fourth attack is a blast of fire.']
+ wolf:['Briar Wolf',44,[['Claw',9,'claw'],['Bite',13,'claw'],['Snap',7,'claw']],'Its bite is strongest on the second turn.'],
+ hare:['Hedge Bowman',36,[['Bolt',14,'boltShot'],['Reload',0,'reload'],['Volley',17,'volley']],'Block the first bolt. Strike while he reloads.'],
+ boar:['Bramble Boar',52,[['Paw ground',0,'windup'],['Charge',21,'charge'],['Tusk',10,'gore']],'It paws the earth before a heavy charge.'],
+ goose:['Pike Goose',42,[['Jab',7,'thrust'],['Thrust',10,'thrust'],['Skewer',17,'thrust']],'Each thrust grows stronger until the third.'],
+ axeman:['Crown Axeman',68,[['Axe',14,'axe'],['Hook',9,'axe'],['Cleave',19,'axe']],'His third blow is the one to guard.'],
+ snail:['Siege Snail',72,[['Fortify',0,'fortify'],['Boulder',23,'stone'],['Crush',14,'charge']],'Raises 8 armor for the turn after Fortify. Burn passes through.'],
+ bishop:['Hollow Bishop',59,[['Tithe',11,'drain'],['Judgment',19,'lightning'],['Tithe',11,'drain']],'Tithe heals him for up to 4 damage that gets past your block.'],
+ griffin:['Redwing',65,[['Talons',17,'claw'],['Ascend',0,'rise'],['Dive',30,'dive']],'Redwing takes flight before diving. Save your strongest defense for the landing.'],
+ dragon:['The Crown Eater',120,[['Fire',16,'breath'],['Bite',22,'claw'],['Claw',11,'claw'],['Inferno',26,'breath']],'The fourth attack is a blast of fire.']
 }
 const ranks={battle:['wolf','hare','boar','goose'],elite:['axeman','snail','bishop','griffin'],boss:['dragon']}
 const enemies=Object.keys(beasts)
@@ -31,7 +31,7 @@ function bestiary(){
 const cards={
   cut:['Strike',1,7],guard:['Guard',1,0,6],
   bash:['Shield Bash',1,5,4],wall:['Rampart',2,0,16],
-  ember:['Kindle',1,4,0,4],veil:['Star Veil',1,0,7,0,1],
+  ember:['Kindle',1,5,0,5],veil:['Star Veil',1,0,8,0,1],
   shiv:['Stiletto',0,4],dash:['Sidestep',1,0,6,0,1],
   lance:['Sun Lance',2,19],rune:['Fire Sigil',1,2,0,7],
   parry:['Riposte',1,7,6],quill:['Quick Ink',0,3,0,0,1],
@@ -250,12 +250,12 @@ function effects(id){
 }
 function card(id,i,action='play'){
   const [name,cost]=cards[id]
-  const face=`<span class="cost" aria-label="${cost} energy">${cost}</span>${miniature(id)}<b>${name}</b>${effects(id).join('<br>')}`
+  const face=`<span class="cost" aria-label="${cost} energy">${cost}</span>${miniature(id)}<b>${name}</b><span class="effects">${effects(id).join('<br>')}</span>`
   if(action==='read')return `<div class="paper card">${face}</div>`
   return `<button class="paper card" data-action="${action}" data-index="${i}" ${action==='play'&&cost>energy?'disabled':''}>${face}</button>`
 }
 function unit(name,asset,value,max,status){
-  return `<div class="unit ${enemies.includes(asset)?"stage"+stage:""}"><div class="seal">${status}</div><img src="assets/${asset}.webp" alt="">${name} · ${value}/${max}<meter min="0" max="${max}" value="${value}"></meter></div>`
+  return `<div class="unit ${enemies.includes(asset)?"stage"+stage:""} ${['wolf','dragon'].includes(asset)?'wide':''}"><div class="seal">${status}</div><img src="assets/${asset}.webp" alt="">${name} · ${value}/${max}<meter min="0" max="${max}" value="${value}"></meter></div>`
 }
 function render(){
   main.innerHTML=`${bar()}
@@ -280,7 +280,7 @@ function take(i){
 }
 function finish(won){
   phase='finished'
-  main.innerHTML=`<small>❦ Gutenberg’s Fable ❦</small><h1>${won?'The manuscript is yours':'Your tale ends here'}</h1>${won?scene('victory'):`<img style="height:30vh" src="assets/${opponent}.webp" alt="">`}<p>${hero[0]} · ${battles} victories · ${owned.length} relics</p><button class="action" data-action="menu">Begin another tale</button>`
+  main.innerHTML=`<small>❦ Gutenberg’s Fable ❦</small><h1>${won?'The manuscript is yours':'Your tale ends here'}</h1>${won?scene('victory'):`<img style="height:30vh" src="assets/${opponent}.webp" alt="">`}<p>${hero[0]} · ${battles} victories · ${owned.length} relic${owned.length===1?'':'s'}</p><button class="action" data-action="menu">Begin another tale</button>`
 }
 
 // Each relic's index is also its position in the illustrated inventory.

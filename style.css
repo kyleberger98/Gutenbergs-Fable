@@ -165,3 +165,10 @@ main:has(.cover){min-height:100svh;display:grid;place-items:center;padding:30px}
 .pin.done .portraitPin{filter:sepia(.6)}
 .pin .portraitPin{width:100%;height:100%}
 @media(max-width:720px){.unit .seal{padding:4px}.unit{font-size:13px}}
+/* Keep card names level whether the rules run to one line or two. */
+.card{display:flex;flex-direction:column;justify-content:flex-start}
+/* Wide enemy art gets more of the arena on phones so the boss never looks smaller than the hero. */
+@media(max-width:720px){
+ .arena:has(.wide) .unit:first-child{width:38%}
+ .arena .unit.wide{width:58%}
+}
