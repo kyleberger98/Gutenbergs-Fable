@@ -95,7 +95,14 @@ const cards={
   markdeath:K('Mark for Death',1,'skill',2,'mark','Apply 4 Mark.',()=>mark+=4,{mv:'ink'}),
   aim:K('Deadly Aim',0,'atk',2,'mark','Deal 3 damage. Apply 1 Mark.',()=>{hit(3);mark++},{mv:'knife'}),
   blossom:K('Death Blossom',2,'atk',2,'mark','Deal 2 damage six times.',()=>hit(2,6),{mv:'crosscut'}),
-  hunter:K('Hunter’s Eye',1,'power',2,'mark','Power. Apply 2 Mark at the start of each turn.',()=>P.hunter+=2,{mv:'ink'})
+  hunter:K('Hunter’s Eye',1,'power',2,'mark','Power. Apply 2 Mark at the start of each turn.',()=>P.hunter+=2,{mv:'ink'}),
+  // Shared bestiary cards: any hero can draft these. Art in marginalia.webp.
+  quarrel:K('Quarrel',1,'atk',-1,'bestiary','Deal 6 damage. Draw 1 card.',()=>{hit(6);drawN(1)},{mv:'boltShot'}),
+  rush:K('Tusk Rush',2,'atk',-1,'bestiary','Deal 13 damage. Gain 8 block.',()=>{hit(13);gain(8)},{mv:'charge'}),
+  pike:K('Pike Guard',1,'atk',-1,'bestiary','Deal 3 damage. Gain 8 block.',()=>{hit(3);gain(8)},{mv:'thrust'}),
+  shell:K('Shell Keep',2,'skill',-1,'bestiary','Gain 13 block. Draw 1 card.',()=>{gain(13);drawN(1)},{mv:'fortify'}),
+  tithe:K('Tithe',1,'skill',-1,'bestiary','Gain 4 block. Draw 2 cards.',()=>{gain(4);drawN(2)},{mv:'oath'}),
+  swoop:K('Red Dive',3,'atk',-1,'bestiary','Deal 29 damage.',()=>hit(29),{mv:'dive'})
 }
 const keywords={
   Valor:'Each hit from your attacks deals 1 more damage per Valor.',
@@ -244,7 +251,7 @@ async function animateMove(move,damage,defense=0,healed=0,fire=0,enemy=false){
   if(step&&!['charge','gore','dive'].includes(move))run(from,[{transform:'none'},{transform:`translate(${delta*step}px,-4px)`,offset:.45},{transform:'none'}],380)
   switch(move){
     case 'boltShot':case 'volley':
-      shot('arrow',ink,180)
+      shot('arrow',ink,enemy?180:0)
       if(move==='volley')mark('arrow',x,y+24,ink,65,.85,180,delta)
       break
     case 'reload':mark('arrow',x,y,ink,0,.8,-40);break
@@ -252,7 +259,7 @@ async function animateMove(move,damage,defense=0,healed=0,fire=0,enemy=false){
     case 'charge':case 'gore':
       run(from,[{transform:'none'},{transform:'translateX('+delta*.61+'px)'},{transform:'none'}],395)
       burst(tx,ty);break
-    case 'thrust':mark('arrow',x,y,gold,0,1.5,180,delta);break
+    case 'thrust':mark('arrow',x,y,gold,0,1.5,enemy?180:0,delta);break
     case 'fortify':mark('shield',x,y,blue);break
     case 'stone':mark('stone',x,y-54,'#807566',0,1,0,delta,54);burst(tx,ty);break
     case 'drain':mark('cross',tx,ty,red,0,.8,0,-delta);break
@@ -345,7 +352,7 @@ async function endTurn(){
 }
 function effects(id){return [cards[id].t]}
 function card(id,i,action='play'){
-  const c=cards[id],way=c.h>=0&&heroes[c.h][7].find(s=>s[0]===c.s)
+  const c=cards[id],way=c.s==='bestiary'?[c.s,'Bestiary']:c.h>=0&&heroes[c.h][7].find(s=>s[0]===c.s)
   const face=`<span class="cost" aria-label="${c.c} energy">${c.c}</span>${miniature(id)}<b>${c.n}</b><span class="effects">${way?`<i class="way">${way[1]}</i>`:''}${c.t}</span>`
   if(action==='read')return `<div class="paper card ${c.k}">${face}</div>`
   return `<button class="paper card ${c.k}" data-action="${action}" data-index="${i}" ${action==='play'&&c.c>energy?'disabled':''}>${face}</button>`
@@ -421,8 +428,11 @@ const folios = {
   lance:[0,65.7], rune:[33,65.7], parry:[66.4,65.7], quill:[100,65.7],
   oath:[0,99], bolt:[32.6,99], cup:[66,99], storm:[100,99]
 }
+const marginalia = ['quarrel','rush','pike','shell','tithe','swoop']
 // Cards without a miniature yet get an illuminated initial in their hero's colour.
 function miniature(id){
+  const n=marginalia.indexOf(id)
+  if(n>=0)return `<span aria-hidden="true" class="art drawing"><span class="margin-art" style="background-position:${n%3*50}% ${Math.floor(n/3)*100}%"></span></span>`
   const pos=folios[id],c=cards[id]
   if(!pos&&!['shiv','knife'].includes(id))return `<span aria-hidden="true" class="art drawing"><span class="initial" style="--hue:${c.h>=0?heroes[c.h][2]:'#6b3a1f'}">${c.n[0]}</span></span>`
   const image=pos ? `class="leaf" style="background-position:${pos[0]}% ${pos[1]}%"` : 'class="fox"'
@@ -520,12 +530,12 @@ function claim(id){
 }
 function draft(title){
  phase='reward'
- choices=shuffle(Object.keys(cards).filter(id=>cards[id].h===heroes.indexOf(hero)&&!cards[id].tok)).slice(0,3)
+ choices=shuffle(Object.keys(cards).filter(id=>(cards[id].h===heroes.indexOf(hero)||cards[id].s==='bestiary')&&!cards[id].tok)).slice(0,3)
  main.innerHTML=bar()+scene(node.type==='ink'?'scribe':'victory')+`<small>${title}</small><h1>Inscribe a card</h1><p>Choose one card to keep for the rest of the run.</p><div class="hand">${choices.map((id,i)=>card(id,i,'take')).join('')}</div><button class="action" data-action="take" data-index="-1">Skip reward</button>`
 }
 function archive(){
  const list=ids=>'<div class="hand">'+ids.map((id,i)=>card(id,i,'read')).join('')+'</div>'
- show('<div class="collection"><h2>The card book</h2><p>Every hero starts with Strikes and Guards, then drafts only their own cards.</p>'+list(['cut','guard'])+
+ show('<div class="collection"><h2>The card book</h2><p>Every hero starts with Strikes and Guards, then drafts their own cards plus the shared Bestiary cards.</p>'+list(['cut','guard'])+'<h2>Bestiary cards</h2><p>Any hero can draft these.</p>'+list(marginalia)+
   heroes.map(([name,,,,,,,ways],h)=>'<h2>'+name+'</h2>'+ways.map(([key,title,about])=>'<h3>'+title+'</h3><p>'+about+'</p>'+list(Object.keys(cards).filter(id=>cards[id].h===h&&cards[id].s===key))).join('')).join('')+
   '<h2>Keywords</h2>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'.</b> '+v+'</p>').join('')+
   '<h2>Relics</h2>'+relics.map((_,i)=>relicTile(i)).join('')+'</div>')
