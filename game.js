@@ -36,7 +36,10 @@ const cards={
   lance:['Sun Lance',2,19],rune:['Fire Sigil',1,2,0,7],
   parry:['Riposte',1,7,6],quill:['Quick Ink',0,3,0,0,1],
   oath:['Royal Oath',0,0,6],bolt:['Comet',2,13,0,5],
-  cup:['Holy Grail',1,0,4],storm:['Thunderbolt',2,14,0,0,2]
+  cup:['Holy Grail',1,0,4],storm:['Thunderbolt',2,14,0,0,2],
+  quarrel:['Quarrel',1,6,0,0,1],rush:['Tusk Rush',2,13,8],
+  pike:['Pike Guard',1,3,8],shell:['Shell Keep',2,0,13,0,1],
+  tithe:['Tithe',1,0,4,0,2],swoop:['Red Dive',3,29]
 }
 let hero,deck,hp,stage,foe,life,burn,energy,block,turn,played,hand,pile,discard,phase,choices,log
 function show(html){
@@ -110,7 +113,8 @@ const shapes={
 const moves={
  cut:'slash',guard:'shield',bash:'bash',wall:'wall',ember:'fire',veil:'moon',
  shiv:'knife',dash:'dodge',lance:'lance',rune:'brand',parry:'crosscut',quill:'ink',
- oath:'oath',bolt:'comet',cup:'heal',storm:'lightning'
+ oath:'oath',bolt:'comet',cup:'heal',storm:'lightning',
+ quarrel:'boltShot',rush:'charge',pike:'thrust',shell:'fortify',tithe:'oath',swoop:'dive'
 }
 let resolving=false
 async function animateMove(move,damage,defense=0,healed=0,fire=0,enemy=false){
@@ -152,7 +156,7 @@ async function animateMove(move,damage,defense=0,healed=0,fire=0,enemy=false){
   if(step&&!['charge','gore','dive'].includes(move))run(from,[{transform:'none'},{transform:`translate(${delta*step}px,-4px)`,offset:.45},{transform:'none'}],380)
   switch(move){
     case 'boltShot':case 'volley':
-      shot('arrow',ink,180)
+      shot('arrow',ink,enemy?180:0)
       if(move==='volley')mark('arrow',x,y+24,ink,65,.85,180,delta)
       break
     case 'reload':mark('arrow',x,y,ink,0,.8,-40);break
@@ -160,7 +164,7 @@ async function animateMove(move,damage,defense=0,healed=0,fire=0,enemy=false){
     case 'charge':case 'gore':
       run(from,[{transform:'none'},{transform:'translateX('+delta*.61+'px)'},{transform:'none'}],395)
       burst(tx,ty);break
-    case 'thrust':mark('arrow',x,y,gold,0,1.5,180,delta);break
+    case 'thrust':mark('arrow',x,y,gold,0,1.5,enemy?180:0,delta);break
     case 'fortify':mark('shield',x,y,blue);break
     case 'stone':mark('stone',x,y-54,'#807566',0,1,0,delta,54);burst(tx,ty);break
     case 'drain':mark('cross',tx,ty,red,0,.8,0,-delta);break
@@ -318,7 +322,10 @@ const folios = {
   lance:[0,65.7], rune:[33,65.7], parry:[66.4,65.7], quill:[100,65.7],
   oath:[0,99], bolt:[32.6,99], cup:[66,99], storm:[100,99]
 }
+const marginalia = ['quarrel','rush','pike','shell','tithe','swoop']
 function miniature(id){
+  const n=marginalia.indexOf(id)
+  if(n>=0)return `<span aria-hidden="true" class="art drawing"><span class="margin-art" style="background-position:${n%3*50}% ${Math.floor(n/3)*100}%"></span></span>`
   const pos=folios[id]
   const image=pos ? `class="leaf" style="background-position:${pos[0]}% ${pos[1]}%"` : 'class="fox"'
   return `<span aria-hidden="true" class="art drawing"><span ${image}></span></span>`
@@ -415,7 +422,7 @@ function claim(id){
 }
 function draft(title){
  phase='reward'
- choices=shuffle(['lance','rune','parry','quill','oath','bolt','cup','storm',hero[5],hero[6]]).slice(0,3)
+ choices=shuffle(['lance','rune','parry','quill','oath','bolt','cup','storm',...marginalia,hero[5],hero[6]]).slice(0,3)
  main.innerHTML=bar()+scene(node.type==='ink'?'scribe':'victory')+`<small>${title}</small><h1>Inscribe a card</h1><p>Choose one card to keep for the rest of the run.</p><div class="hand">${choices.map((id,i)=>card(id,i,'take')).join('')}</div><button class="action" data-action="take" data-index="-1">Skip reward</button>`
 }
 function archive(){

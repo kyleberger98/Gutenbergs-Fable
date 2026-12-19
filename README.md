@@ -9,9 +9,9 @@ Choose a gold-rimmed stop at the bottom and travel upward to the Crown Eater. Ea
 - At a vault, choose a run-long relic. Open Relics during combat to review your bonuses.
 - Play cards using energy. Block expires each turn. Burn triggers before the enemy attacks and then decays by one. The Holy Grail leaves the deck for the rest of the fight after use.
 
-The index on the hero screen previews all 16 cards and 9 relics. The first three relics are class-specific. All other relics are available to every hero.
+The index on the hero screen previews all 22 cards and 9 relics. The first three relics are class-specific. All other relics are available to every hero.
 
-Game rules and map generation live in game.js. The card and relic illustrations use row-major CSS sprite sheets. Card sheet positions are keyed by ID in folios. Stiletto uses its own illustration. Keep relic order aligned with assets/relics.webp. Open the Bestiary from the title or map to inspect four regular foes, four elites and the Crown Eater. The map assigns enemies once per run. Combat effects respect the device reduced motion setting.
+Game rules and map generation live in game.js. The card and relic illustrations use row-major CSS sprite sheets. The original cards use folios. The six enemy-inspired draft cards follow the order of marginalia.webp in the marginalia array. Stiletto uses its own illustration. Keep relic order aligned with assets/relics.webp. Open the Bestiary from the title or map to inspect four regular foes, four elites and the Crown Eater. The map assigns enemies once per run. Combat effects respect the device reduced motion setting.
 
 ## Card art
 
