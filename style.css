@@ -171,3 +171,14 @@ main:has(.cover){min-height:100svh;display:grid;place-items:center;padding:30px}
  .arena:has(.wide) .unit:first-child{width:38%}
  .arena .unit.wide{width:58%}
 }
+/* Hero strategies */
+.hero .ways{display:block;margin-top:10px;font-size:14px;color:#80331c;letter-spacing:.04em}
+.card .way{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#986342;margin-bottom:3px;font-style:normal}
+.card.power b{color:#2c4675}
+.card.power{box-shadow:inset 0 0 0 3px #e3d6bd,inset 0 0 0 4px #2c4675,0 3px 6px #0003}
+/* Illuminated initial stands in until a card gets its own miniature. */
+.drawing .initial{display:grid;place-items:center;font:bold 64px/1 Georgia,serif;color:var(--hue);background:radial-gradient(circle,#fff7e2 45%,#f1dcaf);border:3px double var(--hue);border-radius:6px;text-shadow:2px 2px 0 #e8bd70}
+.unit .notes{display:block;min-height:1.3em;margin-top:4px;font-size:14px;font-weight:normal;font-style:italic;color:#5a2a18}
+.collection h3{margin:18px 0 0;font-weight:normal;font-size:24px;color:#782d1e}
+.collection p{font-size:15px;margin:4px auto 6px}
+@media(max-width:800px){.drawing .initial{font-size:44px}.card .way{font-size:9px;letter-spacing:.06em}.unit .notes{font-size:12px}}
