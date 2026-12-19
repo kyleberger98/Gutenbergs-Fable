@@ -429,10 +429,22 @@ const folios = {
   oath:[0,99], bolt:[32.6,99], cup:[66,99], storm:[100,99]
 }
 const marginalia = ['quarrel','rush','pike','shell','tithe','swoop']
-// Cards without a miniature yet get an illuminated initial in their hero's colour.
+// Strategy cards: six 3x2 sheets (strategies1 to strategies6.webp), read left to right.
+const plates=[
+  ['slam','hold','fortress','banner','vow','gauntlet'],
+  ['flurry','penance','shirt','crusade','bloodvow','fan'],
+  ['pyre','everburn','surge','font','echo','arcbolt'],
+  ['meteor','frostbolt','icewall','blizzard','shatter','permafrost'],
+  ['fanblades','cuts','finale','gamble','tumble','caltrops'],
+  ['cache','cutpurse','markdeath','aim','blossom','hunter']
+]
+const cell=n=>`background-position:${n%3*50}% ${Math.floor(n/3)*100}%`
+// Any card without a miniature falls back to an illuminated initial in its hero's colour.
 function miniature(id){
   const n=marginalia.indexOf(id)
-  if(n>=0)return `<span aria-hidden="true" class="art drawing"><span class="margin-art" style="background-position:${n%3*50}% ${Math.floor(n/3)*100}%"></span></span>`
+  if(n>=0)return `<span aria-hidden="true" class="art drawing"><span class="margin-art" style="${cell(n)}"></span></span>`
+  const sheet=plates.findIndex(ids=>ids.includes(id))
+  if(sheet>=0)return `<span aria-hidden="true" class="art drawing"><span class="plate plate${sheet+1}" style="${cell(plates[sheet].indexOf(id))}"></span></span>`
   const pos=folios[id],c=cards[id]
   if(!pos&&!['shiv','knife'].includes(id))return `<span aria-hidden="true" class="art drawing"><span class="initial" style="--hue:${c.h>=0?heroes[c.h][2]:'#6b3a1f'}">${c.n[0]}</span></span>`
   const image=pos ? `class="leaf" style="background-position:${pos[0]}% ${pos[1]}%"` : 'class="fox"'
