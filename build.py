@@ -9,6 +9,6 @@ js='const art='+json.dumps(assets)+';\n'+js
 import re
 js=re.sub(r'assets/\$\{([^}]+)\}\.webp',r'${art[\1]}',js)
 css=Path('style.css').read_text().replace('keep.svg',uri(Path('keep.svg'),'svg+xml'))
-for name in ['cards','marginalia','stiletto','map','relics','encounters','landmarks']:
+for name in ['cards','marginalia','strategies1','strategies2','strategies3','strategies4','strategies5','strategies6','stiletto','map','relics','encounters','landmarks']:
  css=css.replace('assets/'+name+'.webp',uri(Path('assets/'+name+'.webp'),'webp'))
 Path('../Gutenbergs-Fable.html').write_text(Path('index.html').read_text().replace('assets/dragon.webp',assets['dragon']).replace('<link rel="stylesheet" href="style.css">','<style>'+css+'</style>').replace('<script src="game.js"></script>','<script>'+js+'</script>'))
