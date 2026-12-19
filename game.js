@@ -28,13 +28,13 @@ function show(html){
 }
 document.querySelector('#help').onclick=()=>show('<h2>How to play</h2><p>Choose a hero and follow the golden seals up the map to defeat the Crown Eater. Tap a card to play it. The red tab shows its energy cost. You get 3 energy each turn.</p><p>Check the enemy’s next attack. Block absorbs damage for one turn. Burn hurts the enemy before it attacks, then drops by 1.</p><p>End your turn to discard your hand and draw five more. The discard pile reshuffles when needed. Win a duel to draft a card. Elites also grant relics. Visit abbeys to heal or remove a card. Vaults offer relics and scribes offer free cards. Refreshing resets your run.</p>')
 document.querySelector('#home').onclick=()=>{
-  if(!['title','menu','finished'].includes(phase)) show('<p>Abandon this run?</p><button onclick="modal.close();title()">Return to title</button> ')
+  if(!['title','menu','finished'].includes(phase)) show('<p>Abandon this run?</p><button data-action="abandon">Return to title</button> ')
   else title()
 }
 function menu(){
   phase='menu'
   main.innerHTML='<small>The Dragon Chronicle</small><h1>Choose your champion</h1><p>Follow the King’s Road and reclaim the royal manuscript.</p><div class="grid">'+heroes.map(([name,max,color,trait,desc],i)=>
-    `<button class="hero paper" style="--color:${color}" onclick="start(${i})"><span class="portrait"><img src="assets/${name.toLowerCase()}.webp" alt=""></span><h2>${name}</h2><small>${trait} · ${max} HP</small><span>${desc}</span></button>`).join('')+'</div><button class="action" onclick="archive()">Browse cards &amp; relics</button>'
+    `<button class="hero paper" style="--color:${color}" data-action="start" data-index="${i}"><span class="portrait"><img src="assets/${name.toLowerCase()}.webp" alt=""></span><h2>${name}</h2><small>${trait} · ${max} HP</small><span>${desc}</span></button>`).join('')+'</div><button class="action" data-action="archive">Browse cards &amp; relics</button>'
 }
 function start(i){
   hero=heroes[i];hp=maxHP=hero[1];stage=battles=0;owned=[i];road=generate();trail=[];node=null
@@ -102,7 +102,7 @@ function card(id,i,action='play'){
   const [name,cost]=cards[id]
   const face=`<span class="cost" aria-label="${cost} energy">${cost}</span>${miniature(id)}<b>${name}</b>${effects(id).join('<br>')}`
   if(action==='read')return `<div class="paper card">${face}</div>`
-  return `<button class="paper card" onclick="${action}(${i})" ${action==='play'&&cost>energy?'disabled':''}>${face}</button>`
+  return `<button class="paper card" data-action="${action}" data-index="${i}" ${action==='play'&&cost>energy?'disabled':''}>${face}</button>`
 }
 function unit(name,asset,value,max,status){
   return `<div class="unit ${asset==="dragon"?"stage"+stage:""}"><div class="seal">${status}</div><img src="assets/${asset}.webp" alt="">${name} · ${value}/${max}<meter min="0" max="${max}" value="${value}"></meter></div>`
@@ -110,7 +110,7 @@ function unit(name,asset,value,max,status){
 function render(){
   main.innerHTML=`${bar()}
   <section class="arena paper row">${unit(hero[0],hero[0].toLowerCase(),hp,maxHP,block+' block')}${unit(foe[0],'dragon',life,foe[1],'Attack · '+attack()+''+(burn?' · '+burn+' burn':''))}</section>
-  <div class="row"><strong>${energy}/${turn===1&&has(7)?4:3} energy</strong><span>Turn ${turn} · Draw ${pile.length} · Discard ${discard.length}</span><button class="action" onclick="endTurn()">End turn</button></div>
+  <div class="row"><strong>${energy}/${turn===1&&has(7)?4:3} energy</strong><span>Turn ${turn} · Draw ${pile.length} · Discard ${discard.length}</span><button class="action" data-action="end">End turn</button></div>
   <div id="log" aria-live="polite">${log}</div><div class="hand">${hand.map((id,i)=>card(id,i)).join('')||'End your turn to draw more cards.'}</div>`
 }
 function inspect(){
@@ -130,7 +130,7 @@ function take(i){
 }
 function finish(won){
   phase='finished'
-  main.innerHTML=`<small>❦ Gutenberg’s Fable ❦</small><h1>${won?'The manuscript is yours':'Your tale ends here'}</h1><img style="height:30vh" src="assets/${won?hero[0].toLowerCase():'dragon'}.webp" alt=""><p>${hero[0]} · ${battles} victories · ${owned.length} relics</p><button class="action" onclick="menu()">Begin another tale</button>`
+  main.innerHTML=`<small>❦ Gutenberg’s Fable ❦</small><h1>${won?'The manuscript is yours':'Your tale ends here'}</h1><img style="height:30vh" src="assets/${won?hero[0].toLowerCase():'dragon'}.webp" alt=""><p>${hero[0]} · ${battles} victories · ${owned.length} relics</p><button class="action" data-action="menu">Begin another tale</button>`
 }
 
 // Each relic's index is also its position in the illustrated inventory.
@@ -174,7 +174,7 @@ function relicTile(id){
   return `<div class="relic">${relicIcon(id)}<div><b>${relics[id][0]}</b><br>${relics[id][1]}</div></div>`
 }
 function bar(){
- return `<div class="row nav"><strong>${hero[0]} · ${hp}/${maxHP} HP</strong><button onclick="inspect()">Deck (${deck.length})</button><button onclick="show(owned.map(relicTile).join(''))">Relics (${owned.length})</button></div>`
+ return `<div class="row nav"><strong>${hero[0]} · ${hp}/${maxHP} HP</strong><button data-action="deck">Deck (${deck.length})</button><button data-action="relics">Relics (${owned.length})</button></div>`
 }
 function generate(){
  const rows=[
@@ -208,9 +208,9 @@ function chart(){
    return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${done?'#186154':active?'#ae2914':'#785533'}" stroke-width="${active||done?4:2}" stroke-dasharray="${done?'none':'4 5'}" vector-effect="non-scaling-stroke"/>`
  }).join('')).join('')
  main.innerHTML=bar()+`<section class="atlas"><div class="map"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${links}</svg>`+
- points.map(n=>`<button class="pin ${n.type} ${open.includes(n)?'open':trail.includes(n)?'done':''}" style="left:${n.x}%;top:${n.y}%" ${open.includes(n)?'':'disabled'} onclick="visit(${n.c})" title="${sites[n.type][1]}" aria-label="${sites[n.type][1]}">${trail.includes(n)?'✓':sites[n.type][0]}</button>`).join('')+
+ points.map(n=>`<button class="pin ${n.type} ${open.includes(n)?'open':trail.includes(n)?'done':''}" style="left:${n.x}%;top:${n.y}%" ${open.includes(n)?'':'disabled'} data-action="visit" data-index="${n.c}" title="${sites[n.type][1]}" aria-label="${sites[n.type][1]}">${trail.includes(n)?'✓':sites[n.type][0]}</button>`).join('')+
  `</div><aside><small>Day ${trail.length+1} of ${road.length}</small><h2>The King’s Road</h2><p>Travel upward. Choose a gold seal.</p>`+
- open.slice().sort((a,b)=>a.x-b.x).map(n=>`<button class="route" onclick="visit(${n.c})"><b>${sites[n.type][0]} &nbsp;${sites[n.type][1]} · ${['Left','Center','Right'][n.type==='boss'?1:n.c]}</b><br>${sites[n.type][2]}</button>`).join('')+
+ open.slice().sort((a,b)=>a.x-b.x).map(n=>`<button class="route" data-action="visit" data-index="${n.c}"><b>${sites[n.type][0]} &nbsp;${sites[n.type][1]} · ${['Left','Center','Right'][n.type==='boss'?1:n.c]}</b><br>${sites[n.type][2]}</button>`).join('')+
  '<div class="legend">'+Object.values(sites).map(s=>s[0]+' '+s[1]).join(' &nbsp; ')+'</div></aside></section>'
  window.scrollTo(0,0)
 }
@@ -224,7 +224,7 @@ function visit(c){
  if(node.type==='ink')return draft('The travelling scribe')
  if(node.type==='rest'){
    phase='rest'
-   main.innerHTML=bar()+'<h1>Abbey of Thorns</h1><p>The monks offer a bed or a clean page.</p><button class="action" onclick="heal(14);chart()">Heal 14 HP</button> <button class="action" onclick="forget()">Remove a card</button>'
+   main.innerHTML=bar()+'<h1>Abbey of Thorns</h1><p>The monks offer a bed or a clean page.</p><button class="action" data-action="heal">Heal 14 HP</button> <button class="action" data-action="forget">Remove a card</button>'
    return
  }
  stage=node.type==='boss'?2:node.type==='elite'?1:0
@@ -232,14 +232,14 @@ function visit(c){
 }
 function forget(){
  phase='forget'
- main.innerHTML=bar()+'<h2>Erase one card</h2><div class="hand">'+deck.map((id,i)=>card(id,i,'erase')).join('')+'</div><button class="action" onclick="heal(14);chart()">Heal instead</button>'
+ main.innerHTML=bar()+'<h2>Erase one card</h2><div class="hand">'+deck.map((id,i)=>card(id,i,'erase')).join('')+'</div><button class="action" data-action="heal">Heal instead</button>'
 }
 function erase(i){if(phase==='forget'){deck.splice(i,1);chart()}}
 function treasure(){
  phase='treasure'
  choices=shuffle([3,4,5,6,7,8].filter(id=>!has(id))).slice(0,2)
  if(!choices.length)return chart()
- main.innerHTML=bar()+'<h1>Choose a relic</h1><p>Its blessing lasts for this run.</p><div class="treasures">'+choices.map(id=>`<button class="paper" onclick="claim(${id})">${relicTile(id)}</button>`).join('')+'</div>'
+ main.innerHTML=bar()+'<h1>Choose a relic</h1><p>Its blessing lasts for this run.</p><div class="treasures">'+choices.map(id=>`<button class="paper" data-action="claim" data-index="${id}">${relicTile(id)}</button>`).join('')+'</div>'
 }
 function claim(id){
  if(phase!=='treasure'||!choices.includes(id))return
@@ -251,12 +251,30 @@ function claim(id){
 function draft(title){
  phase='reward'
  choices=shuffle(['lance','rune','parry','quill','oath','bolt','cup','storm',hero[5],hero[6]]).slice(0,3)
- main.innerHTML=bar()+`<small>${title}</small><h1>Inscribe a card</h1><p>Choose one card to keep for the rest of the run.</p><div class="hand">${choices.map((id,i)=>card(id,i,'take')).join('')}</div><button class="action" onclick="take(-1)">Skip reward</button>`
+ main.innerHTML=bar()+`<small>${title}</small><h1>Inscribe a card</h1><p>Choose one card to keep for the rest of the run.</p><div class="hand">${choices.map((id,i)=>card(id,i,'take')).join('')}</div><button class="action" data-action="take" data-index="-1">Skip reward</button>`
 }
 function archive(){
  show('<div class="collection"><h2>The card book</h2><div class="hand">'+Object.keys(cards).map((id,i)=>card(id,i,'read')).join('')+'</div><h2>Relics</h2>'+relics.map((_,i)=>relicTile(i)).join('')+'</div>')
 }
 
+// A single listener also handles controls created after a screen change.
+const actions = new Map(Object.entries({
+  menu, archive, start, play, take, visit, claim, erase, forget,
+  end: endTurn, deck: inspect,
+  help: () => document.querySelector('#help').click(),
+  close: () => modal.close(),
+  abandon: () => { modal.close(); title() },
+  relics: () => show(owned.map(relicTile).join('')),
+  heal: () => { heal(14); chart() }
+}))
+document.addEventListener('click', event => {
+  const button = event.target.closest('button[data-action]')
+  if (!button || button.disabled) return
+  const run = actions.get(button.dataset.action)
+  if (run) run(Number(button.dataset.index))
+})
+main.querySelector('.cover nav').hidden = false
+main.querySelector('#startup').remove()
 const titleMarkup=main.innerHTML
 function title(){
   phase='title'

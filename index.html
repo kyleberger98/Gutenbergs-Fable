@@ -13,15 +13,16 @@
     </div>
     <div class="titlepage">
       <h1>Gutenberg’s<br>Fable</h1>
-      <nav aria-label="Game">
-        <button class="action" onclick="menu()">Begin a tale</button>
-        <button onclick="archive()">Cards &amp; relics</button>
-        <button onclick="document.querySelector('#help').click()">How to play</button>
+      <p id="startup" role="status">If the game doesn’t start, open the playable link in your browser. File previews may disable game controls.</p>
+      <nav aria-label="Game" hidden>
+        <button class="action" data-action="menu">Begin a tale</button>
+        <button data-action="archive">Cards &amp; relics</button>
+        <button data-action="help">How to play</button>
       </nav>
-      <noscript>Open this file in a browser with JavaScript enabled to play.</noscript>
+
     </div>
   </section>
 </main>
-<dialog><button class="dismiss" onclick="this.parentElement.close()">Close</button><article></article></dialog>
+<dialog><button class="dismiss" data-action="close">Close</button><article></article></dialog>
 <script src="game.js"></script>
 </html>
