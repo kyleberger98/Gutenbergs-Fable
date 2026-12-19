@@ -26,7 +26,7 @@ function show(html){
   modal.showModal()
   modal.scrollTop=0
 }
-document.querySelector('#help').onclick=()=>show('<h2>How to play</h2><p>Choose a hero and follow the golden seals up the map to defeat the Crown Eater. Tap a card to play it. The red tab shows its energy cost. You get 3 energy each turn.</p><p>Check the enemy’s next attack. Block absorbs damage for one turn. Burn hurts the enemy before it attacks, then drops by 1.</p><p>End your turn to discard your hand and draw five more. The discard pile reshuffles when needed. Win a duel to draft a card. Elites also grant relics. Visit abbeys to heal or remove a card. Vaults offer relics and scribes offer free cards. Refreshing resets your run.</p>')
+document.querySelector('#help').onclick=()=>show('<h2>How to play</h2><p>Choose a hero and follow the gold-rimmed stops up the map to defeat the Crown Eater. Tap a card to play it. The red tab shows its energy cost. You get 3 energy each turn.</p><p>Check the enemy’s next attack. Block absorbs damage for one turn. Burn hurts the enemy before it attacks, then drops by 1.</p><p>End your turn to discard your hand and draw five more. The discard pile reshuffles when needed. Win a duel to draft a card. Elites also grant relics. Visit abbeys to heal or remove a card. Vaults offer relics and scribes offer free cards. Refreshing resets your run.</p>')
 document.querySelector('#home').onclick=()=>{
   if(resolving)return
   if(!['title','menu','finished'].includes(phase)) show('<p>Abandon this run?</p><button data-action="abandon">Return to title</button> ')
@@ -246,12 +246,17 @@ const relics=[
  ['Pilgrim’s Lamp','Apply 5 burn at the start of each battle.']
 ]
 const sites={
- battle:['⚔','Duel','Defeat a Briar Wolf to draft a card.'],
- elite:['✹','Elite','Fight the Crown Axeman for a relic and a card.'],
- rest:['✚','Abbey','Recover 14 health or remove a card.'],
- treasure:['❖','Vault','Choose a permanent relic for this run.'],
- ink:['✒','Scribe','Add a card to your deck without a fight.'],
- boss:['♛','Crown Eater','Defeat the Crown Eater to win.']
+ battle:[0,'Duel','Defeat a Briar Wolf to draft a card.'],
+ elite:[1,'Elite','Fight the Crown Axeman for a relic and a card.'],
+ rest:[2,'Abbey','Recover 14 health or remove a card.'],
+ treasure:[3,'Vault','Choose a permanent relic for this run.'],
+ ink:[4,'Scribe','Add a card to your deck without a fight.'],
+ boss:[5,'Crown Eater','Defeat the Crown Eater to win.']
+}
+// Map, route buttons and key all use the same six manuscript miniatures.
+function landmark(type){
+ const cell=sites[type][0]
+ return `<span class="landmark" aria-hidden="true" style="background-position:${cell%3*50}% ${Math.floor(cell/3)*100}%"></span>`
 }
 let road,trail,owned,node,maxHP,battles
 const has=id=>owned.includes(id)
@@ -310,10 +315,10 @@ function chart(){
    return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${done?'#186154':active?'#ae2914':'#785533'}" stroke-width="${active||done?4:2}" stroke-dasharray="${done?'none':'4 5'}" vector-effect="non-scaling-stroke"/>`
  }).join('')).join('')
  main.innerHTML=bar()+`<section class="atlas"><div class="map"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${links}</svg>`+
- points.map(n=>`<button class="pin ${n.type} ${open.includes(n)?'open':trail.includes(n)?'done':''}" style="left:${n.x}%;top:${n.y}%" ${open.includes(n)?'':'disabled'} data-action="visit" data-index="${n.c}" title="${sites[n.type][1]}" aria-label="${sites[n.type][1]}">${trail.includes(n)?'✓':sites[n.type][0]}</button>`).join('')+
- `</div><aside><small>Day ${trail.length+1} of ${road.length}</small><h2>The King’s Road</h2><p>Travel upward. Choose a gold seal.</p>`+
- open.slice().sort((a,b)=>a.x-b.x).map(n=>`<button class="route" data-action="visit" data-index="${n.c}"><b>${sites[n.type][0]} &nbsp;${sites[n.type][1]} · ${['Left','Center','Right'][n.type==='boss'?1:n.c]}</b><br>${sites[n.type][2]}</button>`).join('')+
- '<div class="legend">'+Object.values(sites).map(s=>s[0]+' '+s[1]).join(' &nbsp; ')+'</div></aside></section>'
+ points.map(n=>`<button class="pin ${n.type} ${open.includes(n)?'open':trail.includes(n)?'done':''}" style="left:${n.x}%;top:${n.y}%" ${open.includes(n)?'':'disabled'} data-action="visit" data-index="${n.c}" title="${sites[n.type][1]}" aria-label="${sites[n.type][1]}, day ${n.r+1}${trail.includes(n)?', visited':''}">${landmark(n.type)}</button>`).join('')+
+ `</div><aside><small>Day ${trail.length+1} of ${road.length}</small><h2>The King’s Road</h2><p>Travel upward. Choose a gold-rimmed stop.</p>`+
+ open.slice().sort((a,b)=>a.x-b.x).map(n=>`<button class="route" data-action="visit" data-index="${n.c}">${landmark(n.type)}<span><b>${sites[n.type][1]} · ${['Left','Center','Right'][n.type==='boss'?1:n.c]}</b><br>${sites[n.type][2]}</span></button>`).join('')+
+ '<div class="legend">'+Object.keys(sites).map(type=>`<span>${landmark(type)}${sites[type][1]}</span>`).join('')+'</div></aside></section>'
  window.scrollTo(0,0)
 }
 function visit(c){

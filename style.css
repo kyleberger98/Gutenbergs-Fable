@@ -58,14 +58,21 @@ small{font-size:10px}
 .atlas{display:flex;align-items:center;justify-content:center;gap:5%;margin:auto}
 .map{width:min(54%,52vh);height:clamp(490px,74vh,790px);background:url(assets/map.webp) center/100% 100%;position:relative;box-shadow:0 6px 22px #0007;border:2px solid #ac7333}
 .map svg{position:absolute;inset:0;width:100%;height:100%}
-.pin{position:absolute;transform:translate(-50%,-50%);height:38px;width:38px;border-radius:50%;border:2px solid currentColor;background:#ffe6af;color:#583c24;font: bold 21px Georgia;padding:0;cursor:default}
-.elite,.boss{color:#902514}.treasure,.rest{color:#14554c}.ink{color:#263c78}
-.pin.open{background:#ffce5f;box-shadow:0 0 0 3px #8e2e17,0 0 0 5px #ffeb9f,0 3px 9px black;cursor:pointer}
-.pin.done{color:#f4dc9d;background:#19564d}
-aside{width:330px}
-.route{color:#ffeac1;display:block;width:100%;text-align:left;border:1px solid #a88a55;background:#081b1dcc;padding:12px;margin:10px 0;line-height:1.4}
+.landmark{display:block;padding:3px;background-origin:content-box;flex:none;aspect-ratio:1;background:#ffebbc url(assets/landmarks.webp) no-repeat;background-size:300% 200%;background-origin:content-box;background-clip:content-box;border-radius:50%}
+.pin{position:absolute;transform:translate(-50%,-50%);padding:0;width:44px;height:44px;border:1px solid #62391d;background:#ffe8bc;border-radius:50%;cursor:default;opacity:1}
+.pin .landmark{width:100%}
+.pin.boss{width:50px;height:50px;border:2px solid #8f261d}
+.pin.open{cursor:pointer;box-shadow:0 0 0 3px #ffc143,0 0 0 5px #85351a,0 4px 8px #43211180}
+.pin.done{box-shadow:0 0 0 3px #19564d}
+.pin.done .landmark{filter:sepia(.6) saturate(.6)}
+.pin.open:focus-visible{outline:3px solid #143b53;outline-offset:6px}
+aside{width:340px}
+.route{color:#ffeac1;display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1px solid #a88a55;background:#081b1dcc;padding:10px;margin:10px 0;line-height:1.35}
+.route .landmark{width:50px;padding:0;border:2px solid #dbb775}
 .route b{color:var(--gold);font-size:18px}
-.legend{margin:20px auto;line-height:1.8;color:#e5c99a}
+.legend{margin:18px auto;display:grid;grid-template-columns:1fr 1fr;gap:9px;color:#e5c99a}
+.legend>span{display:flex;align-items:center;gap:8px}
+.legend .landmark{width:32px;padding:0}
 .art{display:block;flex-shrink:0;aspect-ratio:1;width:66px;border:2px solid #754422;background-origin:border-box}
 .sheet3{background-image:url(assets/relics.webp);background-size:300% 300%;border-radius:50%}
 .relic{display:flex;align-items:center;gap:12px;text-align:left;padding:10px 0;border-top:1px solid #976c3a}
@@ -79,7 +86,7 @@ dialog{width:440px}
 .map{width:min(100%,420px);height:clamp(474px,61vh,600px)}
 aside{width:100%;max-width:420px;margin-top:16px}
 aside h2{margin:3px}
-.pin{width:34px;height:34px;font-size:19px}
+.pin{width:40px;height:40px}.pin.boss{width:46px;height:46px}
 .nav{margin-bottom:10px}
 .treasures button{width:45%;padding:6px}
 }

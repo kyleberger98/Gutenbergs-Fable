@@ -2,7 +2,7 @@
 
 Open index.html in a browser. No server, account, or installation required. Choose Begin a tale on the title screen to select a hero. A new hero selection rolls a new eight-day map. Refreshing resets the run.
 
-Choose a golden seal at the bottom and travel upward to the Crown Eater. Each row has three lanes until the boss. Straight roads preserve access to each lane, and random diagonal forks let you change course. Sites shuffle within each row. Day four always grants a relic.
+Choose a gold-rimmed stop at the bottom and travel upward to the Crown Eater. Each row has three lanes until the boss. Straight roads preserve access to each lane, and random diagonal forks let you change course. Sites shuffle within each row. Day four always grants a relic.
 
 - Duel wolves to draft cards. Elites also guard relics.
 - Scribes offer a free draft. Abbey monks heal 14 HP or erase a card.
