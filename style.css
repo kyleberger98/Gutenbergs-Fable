@@ -156,3 +156,11 @@ main:has(.cover){min-height:100svh;display:grid;place-items:center;padding:30px}
  @keyframes reveal{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0)}}
 }
 @media(max-width:720px){.vignette{width:110px}.vignette~h1{font-size:29px}.unit .seal{font-size:12px}}
+.beast img{flex:none;width:27%;max-height:100px}
+.portraitPin{background:#fff0ce;display:grid;place-items:center;border-radius:50%;aspect-ratio:1;flex:none;padding:3px}
+.portraitPin img{width:100%;height:100%;min-width:0;min-height:0}
+.portraitPin.elite{background:#f8c59f;box-shadow:inset 0 0 0 2px #922f1d}
+.route .portraitPin{width:50px}
+.pin.done .portraitPin{filter:sepia(.6)}
+.pin .portraitPin{width:100%;height:100%}
+@media(max-width:720px){.unit .seal{padding:4px}.unit{font-size:13px}}
