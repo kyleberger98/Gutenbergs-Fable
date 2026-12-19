@@ -4,11 +4,29 @@ const heroes=[
   ['Wizard',44,'#2c4675','Moonfire','Burn deals 2 extra damage each turn it triggers.','ember','veil'],
   ['Thief',36,'#345744','Sleight of Hand','Each card after your second deals 4 extra damage.','shiv','dash']
 ]
-const foes=[
-  ['Briar Wolf',44,[9,13,7]],
-  ['Crown Axeman',68,[14,9,19]],
-  ['The Crown Eater',130,[16,22,11,26]]
-]
+// Each intent gives its label, base damage and animation.
+const beasts={
+ wolf:['Briar Wolf',44,[['Claw',9,'claw'],['Bite',13,'claw'],['Snap',7,'claw']],'Its bite is strongest on the second turn.'],
+ hare:['Hedge Bowman',36,[['Bolt',14,'boltShot'],['Reload',0,'reload'],['Volley',17,'volley']],'Block the first bolt. Strike while he reloads.'],
+ boar:['Bramble Boar',52,[['Paw ground',0,'windup'],['Charge',21,'charge'],['Tusk',10,'gore']],'It paws the earth before a heavy charge.'],
+ goose:['Pike Goose',42,[['Jab',7,'thrust'],['Thrust',10,'thrust'],['Skewer',17,'thrust']],'Each thrust grows stronger until the third.'],
+ axeman:['Crown Axeman',68,[['Axe',14,'axe'],['Hook',9,'axe'],['Cleave',19,'axe']],'His third blow is the one to guard.'],
+ snail:['Siege Snail',72,[['Fortify',0,'fortify'],['Boulder',23,'stone'],['Crush',14,'charge']],'Raises 8 armor for the turn after Fortify. Burn passes through.'],
+ bishop:['Hollow Bishop',59,[['Tithe',11,'drain'],['Judgment',19,'lightning'],['Tithe',11,'drain']],'Tithe heals him for up to 4 damage that gets past your block.'],
+ griffin:['Redwing',65,[['Talons',17,'claw'],['Ascend',0,'rise'],['Dive',30,'dive']],'Redwing takes flight before diving. Save your strongest defense for the landing.'],
+ dragon:['The Crown Eater',120,[['Fire',16,'breath'],['Bite',22,'claw'],['Claw',11,'claw'],['Inferno',26,'breath']],'The fourth attack is a blast of fire.']
+}
+const ranks={battle:['wolf','hare','boar','goose'],elite:['axeman','snail','bishop','griffin'],boss:['dragon']}
+const enemies=Object.keys(beasts)
+let opponent,armor
+function intent(){return foe[2][(turn-1)%foe[2].length]}
+function bestiary(){
+ show('<h2>Bestiary</h2>'+Object.entries(ranks).map(([rank,ids])=>
+   '<h3>'+sites[rank][1]+'</h3>'+ids.map(id=>{
+     const [name,base,pattern,tip]=beasts[id]
+     return `<div class="relic beast"><img src="assets/${id}.webp" alt=""><div><b>${name}</b><br>${tip}</div></div>`
+   }).join('')).join(''))
+}
 // Name, energy, damage, block, burn, draw
 const cards={
   cut:['Strike',1,7],guard:['Guard',1,0,6],
@@ -51,11 +69,14 @@ function shuffle(items){
   return a
 }
 function fight(){
-  phase='battle';const [name,base,hits]=foes[stage]
+  phase='battle'
+  opponent=node.enemy||['wolf','axeman','dragon'][stage]
+  armor=0
+  const [name,base,hits,tip]=beasts[opponent]
   const scale=stage===2?0:node.r
-  foe=[name,base+scale*4,hits.map(x=>x+Math.floor(scale/2))]
+  foe=[name,base+scale*4,hits.map(([label,n,move])=>[label,n?n+Math.floor(scale/2):0,move])]
   life=foe[1];burn=has(8)?5:0;turn=0
-  pile=shuffle(deck);discard=[];hand=[];log=hero[4]
+  pile=shuffle(deck);discard=[];hand=[];log=tip
   begin()
 }
 function begin(){
@@ -70,10 +91,11 @@ function draw(n){
   }
 }
 // All coordinates are measured from the rendered sprites, including on narrow screens.
-const enemies=['wolf','axeman','dragon']
+
 const scene=(id)=>`<div class="vignette ${id}" aria-hidden="true"></div>`
 const ink='#482219', red='#aa2f1b', blue='#254c72', gold='#edb94a'
 const shapes={
+  stone:'M-24 -6L-10 -24 16 -19 25 8 8 26 -21 17Z',
   slash:'M-49 42 Q-11 -24 52 -48 Q4 -14 -49 42Z',
   dagger:'M-38 -4H-19V-13H-14V-5L21 -5 39 0 21 5H-14V13H-19V4H-38Z',
   arrow:'M-49 -6L-36 -1H17V-7L43 0 17 7V1H-36L-49 6 -42 0Z',
@@ -126,9 +148,24 @@ async function animateMove(move,damage,defense=0,healed=0,fire=0,enemy=false){
   }
   const burst=(at,height,delay=220)=>mark('star',at,height,gold,delay,.8)
   const shot=(shape,color,angle=0,high=0)=>mark(shape,x,y-high,color,0,1,angle,delta,high)
-  const step=move==='dodge'?-.17:move==='burn'?0:(damage||enemy) ? .19 : .035
-  if(step)run(from,[{transform:'none'},{transform:`translate(${delta*step}px,-4px)`,offset:.45},{transform:'none'}],380)
+  const step=enemy&&!attack()?0:move==='dodge'?-.17:move==='burn'?0:(damage||enemy) ? .19 : .035
+  if(step&&!['charge','gore','dive'].includes(move))run(from,[{transform:'none'},{transform:`translate(${delta*step}px,-4px)`,offset:.45},{transform:'none'}],380)
   switch(move){
+    case 'boltShot':case 'volley':
+      shot('arrow',ink,180)
+      if(move==='volley')mark('arrow',x,y+24,ink,65,.85,180,delta)
+      break
+    case 'reload':mark('arrow',x,y,ink,0,.8,-40);break
+    case 'windup':mark('slash',x,y+30,ink,0,.55,30);break
+    case 'charge':case 'gore':
+      run(from,[{transform:'none'},{transform:'translateX('+delta*.61+'px)'},{transform:'none'}],395)
+      burst(tx,ty);break
+    case 'thrust':mark('arrow',x,y,gold,0,1.5,180,delta);break
+    case 'fortify':mark('shield',x,y,blue);break
+    case 'stone':mark('stone',x,y-54,'#807566',0,1,0,delta,54);burst(tx,ty);break
+    case 'drain':mark('cross',tx,ty,red,0,.8,0,-delta);break
+    case 'rise':run(from,[{transform:'none'},{transform:'translateY(-34px)'},{transform:'none'}],420);break
+    case 'dive':run(from,[{transform:'translateY(-42px)'},{transform:'translateX('+delta*.56+'px)'},{transform:'none'}],450);burst(tx,ty);break
     case 'burn':case 'brand':mark('flame',tx,ty,red,0,1.45,-90);break
     case 'fire':case 'breath':shot('flame',red,enemy?180:0);burst(tx,ty);break
     case 'comet':shot('flame',red,20,65);burst(tx,ty);break
@@ -151,11 +188,11 @@ async function animateMove(move,damage,defense=0,healed=0,fire=0,enemy=false){
   if(defense)label(x,y-28,'+'+defense+' block',blue,80)
   if(healed)label(x,y+18,'+'+healed+' HP','#205739',130)
   if(fire)label(tx,ty+18,'+'+fire+' burn','#924814',170)
-  if(enemy&&block)mark('shield',tx+28*scale,ty,blue,140,.9)
+  if(enemy&&attack()&&block)mark('shield',tx+28*scale,ty,blue,140,.9)
   if(damage){
     run(to,[{transform:'none'},{transform:`translateX(${dir*14}px) rotate(${dir*4}deg)`},{transform:'none'}],190,205)
     label(tx,ty-28,'−'+damage,red,190)
-  }else if(enemy)label(tx,ty-28,'Blocked',blue,190)
+  }else if(enemy&&attack())label(tx,ty-28,'Blocked',blue,190)
   await Promise.allSettled(tasks)
   nodes.forEach(el=>el.remove())
 }
@@ -172,16 +209,19 @@ async function play(i){
   if(cost>energy)return
   const previousHP=hp
   hand.splice(i,1);energy-=cost;played++
-  const damage=hit+(has(2)&&played>2?4:0)
+  const raw=hit+(has(2)&&played>2?4:0)
+  const stopped=Math.min(raw,armor)
+  armor-=stopped
+  const damage=raw-stopped
   life-=damage;block+=shield;burn+=fire;draw(extra)
   if(id==='cup')heal(5)
   else discard.push(id)
-  log=name+' · '+[id==="cup"&&"Heal up to 5 HP",damage&&damage+' damage',shield&&shield+' block',fire&&fire+' burn',extra&&("Drew "+extra)].filter(Boolean).join(' · ')
+  log=name+' · '+[stopped&&stopped+" absorbed",id==="cup"&&"Heal up to 5 HP",damage&&damage+' damage',shield&&shield+' block',fire&&fire+' burn',extra&&("Drew "+extra)].filter(Boolean).join(' · ')
   await resolveMove(moves[id],damage,shield,hp-previousHP,fire)
   if(life<=0) return win()
   render()
 }
-function attack(){return foe[2][(turn-1)%foe[2].length]}
+function attack(){return intent()[1]}
 async function endTurn(){
   if(resolving||phase!=='battle')return
   const fire=burn?burn+(has(1)?2:0):0
@@ -189,10 +229,14 @@ async function endTurn(){
   life-=fire;burn=Math.max(0,burn-1)
   if(life<=0)return win()
   const loss=Math.max(0,attack()-block)
-  await resolveMove(['claw','axe','breath'][stage],loss,0,0,0,true)
+  const [label,amount,move]=intent()
+  const drain=move==='drain'?Math.min(loss,4,foe[1]-life):0
+  armor=move==='fortify'?8:0
+  await resolveMove(move,loss,armor,drain,0,true)
+  life+=drain
   hp-=loss
   if(hp<=0)return finish(false)
-  log=(fire?'Burn dealt '+fire+'. ':'')+(loss?'You lost '+loss+' health.':'You blocked the entire attack.')
+  log=(fire?'Burn dealt '+fire+'. ':'')+(!amount?label+'. '+beasts[opponent][3]:loss?'You lost '+loss+' health.':'You blocked the entire attack.')+(drain?' Bishop healed '+drain+'.':'')
   discard.push(...hand);hand=[];begin()
 }
 function effects(id){
@@ -207,11 +251,11 @@ function card(id,i,action='play'){
   return `<button class="paper card" data-action="${action}" data-index="${i}" ${action==='play'&&cost>energy?'disabled':''}>${face}</button>`
 }
 function unit(name,asset,value,max,status){
-  return `<div class="unit ${enemies.includes(asset)?"stage"+stage:""}"><div class="seal">${status}</div><img src="assets/${asset}.webp" alt="">${name} · ${value}/${max}<meter min="0" max="${max}" value="${value}"></meter></div>`
+  return `<div class="unit ${enemies.includes(asset)?"stage"+stage:""} ${['wolf','dragon'].includes(asset)?'wide':''}"><div class="seal">${status}</div><img src="assets/${asset}.webp" alt="">${name} · ${value}/${max}<meter min="0" max="${max}" value="${value}"></meter></div>`
 }
 function render(){
   main.innerHTML=`${bar()}
-  <section class="arena paper row">${unit(hero[0],hero[0].toLowerCase(),hp,maxHP,block+' block')}${unit(foe[0],enemies[stage],life,foe[1],['Claw','Axe','Fire'][stage]+' · '+attack()+(burn?' · '+burn+' burn':''))}</section>
+  <section class="arena paper row">${unit(hero[0],hero[0].toLowerCase(),hp,maxHP,block+' block')}${unit(foe[0],opponent,life,foe[1],intent()[0]+(attack()?' · '+attack():'')+(armor?' · '+armor+' armor':'')+(burn?' · '+burn+' burn':''))}</section>
   <div class="row"><strong>${energy}/${turn===1&&has(7)?4:3} energy</strong><span>Turn ${turn} · Draw ${pile.length} · Discard ${discard.length}</span><button class="action" data-action="end">End turn</button></div>
   <div id="log" aria-live="polite">${log}</div><div class="hand">${hand.map((id,i)=>card(id,i)).join('')||'End your turn to draw more cards.'}</div>`
 }
@@ -232,7 +276,7 @@ function take(i){
 }
 function finish(won){
   phase='finished'
-  main.innerHTML=`<small>❦ Gutenberg’s Fable ❦</small><h1>${won?'The manuscript is yours':'Your tale ends here'}</h1>${won?scene('victory'):`<img style="height:30vh" src="assets/${enemies[stage]}.webp" alt="">`}<p>${hero[0]} · ${battles} victories · ${owned.length} relic${owned.length===1?'':'s'}</p><button class="action" data-action="menu">Begin another tale</button>`
+  main.innerHTML=`<small>❦ Gutenberg’s Fable ❦</small><h1>${won?'The manuscript is yours':'Your tale ends here'}</h1>${won?scene('victory'):`<img style="height:30vh" src="assets/${opponent}.webp" alt="">`}<p>${hero[0]} · ${battles} victories · ${owned.length} relic${owned.length===1?'':'s'}</p><button class="action" data-action="menu">Begin another tale</button>`
 }
 
 // Each relic's index is also its position in the illustrated inventory.
@@ -246,15 +290,20 @@ const relics=[
  ['Pilgrim’s Lamp','Apply 5 burn at the start of each battle.']
 ]
 const sites={
- battle:[0,'Duel','Defeat a Briar Wolf to draft a card.'],
- elite:[1,'Elite','Fight the Crown Axeman for a relic and a card.'],
+ battle:[0,'Duel','Win a card draft.'],
+ elite:[1,'Elite','Win a relic and a card draft.'],
  rest:[2,'Abbey','Recover 14 health or remove a card.'],
  treasure:[3,'Vault','Choose a permanent relic for this run.'],
  ink:[4,'Scribe','Add a card to your deck without a fight.'],
  boss:[5,'Crown Eater','Defeat the Crown Eater to win.']
 }
 // Map, route buttons and key all use the same six manuscript miniatures.
-function landmark(type){
+function placeName(n){
+ return n.enemy?beasts[n.enemy][0]:sites[n.type][1]
+}
+function landmark(type,id){
+ if(id&&!['wolf','axeman','dragon'].includes(id))
+   return `<span class="portraitPin ${type}" aria-hidden="true"><img src="assets/${id}.webp" alt=""></span>`
  const cell=sites[type][0]
  return `<span class="landmark" aria-hidden="true" style="background-position:${cell%3*50}% ${Math.floor(cell/3)*100}%"></span>`
 }
@@ -292,6 +341,15 @@ function generate(){
  const map=rows.map((types,r)=>shuffle(types).map((type,c)=>({
    type,r,c,x:types.length===1?50:23+27*c+Math.random()*8-4,y:92-r*12,next:[]
  })))
+ // Deal opponents once per map. No duplicate enemies within a row.
+ for(const [type,ids] of Object.entries(ranks)){
+   let bag=shuffle(ids)
+   for(const row of map){
+     const nodes=row.filter(n=>n.type===type)
+     if(nodes.length>bag.length)bag=shuffle(ids)
+     for(const n of nodes)n.enemy=bag.pop()
+   }
+ }
  // Straight roads guarantee reachability. Add a fork across each lane boundary
  // in one direction only, so two diagonals can never cross.
  for(let r=0;r<map.length-1;r++){
@@ -315,10 +373,10 @@ function chart(){
    return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${done?'#186154':active?'#ae2914':'#785533'}" stroke-width="${active||done?4:2}" stroke-dasharray="${done?'none':'4 5'}" vector-effect="non-scaling-stroke"/>`
  }).join('')).join('')
  main.innerHTML=bar()+`<section class="atlas"><div class="map"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${links}</svg>`+
- points.map(n=>`<button class="pin ${n.type} ${open.includes(n)?'open':trail.includes(n)?'done':''}" style="left:${n.x}%;top:${n.y}%" ${open.includes(n)?'':'disabled'} data-action="visit" data-index="${n.c}" title="${sites[n.type][1]}" aria-label="${sites[n.type][1]}, day ${n.r+1}${trail.includes(n)?', visited':''}">${landmark(n.type)}</button>`).join('')+
+ points.map(n=>`<button class="pin ${n.type} ${open.includes(n)?'open':trail.includes(n)?'done':''}" style="left:${n.x}%;top:${n.y}%" ${open.includes(n)?'':'disabled'} data-action="visit" data-index="${n.c}" title="${placeName(n)}" aria-label="${placeName(n)}, day ${n.r+1}${trail.includes(n)?', visited':''}">${landmark(n.type,n.enemy)}</button>`).join('')+
  `</div><aside><small>Day ${trail.length+1} of ${road.length}</small><h2>The King’s Road</h2><p>Travel upward. Choose a gold-rimmed stop.</p>`+
- open.slice().sort((a,b)=>a.x-b.x).map(n=>`<button class="route" data-action="visit" data-index="${n.c}">${landmark(n.type)}<span><b>${sites[n.type][1]} · ${['Left','Center','Right'][n.type==='boss'?1:n.c]}</b><br>${sites[n.type][2]}</span></button>`).join('')+
- '<div class="legend">'+Object.keys(sites).map(type=>`<span>${landmark(type)}${sites[type][1]}</span>`).join('')+'</div></aside></section>'
+ open.slice().sort((a,b)=>a.x-b.x).map(n=>`<button class="route" data-action="visit" data-index="${n.c}">${landmark(n.type,n.enemy)}<span><b>${sites[n.type][1]} · ${['Left','Center','Right'][n.type==='boss'?1:n.c]}</b><br>${n.enemy?placeName(n)+' · '+sites[n.type][2]:sites[n.type][2]}</span></button>`).join('')+
+ '<div class="legend">'+Object.keys(sites).map(type=>`<span>${landmark(type)}${sites[type][1]}</span>`).join('')+'</div><button class="action" data-action="bestiary">Bestiary</button></aside></section>'
  window.scrollTo(0,0)
 }
 function visit(c){
@@ -366,7 +424,7 @@ function archive(){
 
 // A single listener also handles controls created after a screen change.
 const actions = new Map(Object.entries({
-  menu, archive, start, play, take, visit, claim, erase, forget,
+  menu, archive, bestiary, start, play, take, visit, claim, erase, forget,
   end: endTurn, deck: inspect,
   help: () => document.querySelector('#help').click(),
   close: () => modal.close(),

@@ -4,7 +4,7 @@ def uri(p,t):
  return 'data:image/'+t+';base64,'+b64encode(p.read_bytes()).decode()
 js=Path('game.js').read_text()
 import json
-assets={p.stem:uri(p,'webp') for p in Path('assets').glob('*.webp') if p.stem in ['knight','thief','wizard','dragon','wolf','axeman']}
+assets={p.stem:uri(p,'webp') for p in Path('assets').glob('*.webp') if p.stem in ['knight','thief','wizard','dragon','wolf','axeman','goose','hare','snail','griffin','bishop','boar']}
 js='const art='+json.dumps(assets)+';\n'+js
 import re
 js=re.sub(r'assets/\$\{([^}]+)\}\.webp',r'${art[\1]}',js)

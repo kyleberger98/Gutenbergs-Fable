@@ -4,14 +4,14 @@ Open index.html in a browser. No server, account, or installation required. Choo
 
 Choose a gold-rimmed stop at the bottom and travel upward to the Crown Eater. Each row has three lanes until the boss. Straight roads preserve access to each lane, and random diagonal forks let you change course. Sites shuffle within each row. Day four always grants a relic.
 
-- Duel wolves to draft cards. Elites also guard relics.
+- Duel a wolf, bowman, boar or goose to draft cards. Elites also guard relics.
 - Scribes offer a free draft. Abbey monks heal 14 HP or erase a card.
 - At a vault, choose a run-long relic. Open Relics during combat to review your bonuses.
 - Play cards using energy. Block expires each turn. Burn triggers before the enemy attacks and then decays by one. The Holy Grail leaves the deck for the rest of the fight after use.
 
 The index on the hero screen previews all 16 cards and 9 relics. The first three relics are class-specific. All other relics are available to every hero.
 
-Game rules and map generation live in game.js. The card and relic illustrations use row-major CSS sprite sheets. Card sheet positions are keyed by ID in folios. Stiletto uses its own illustration. Keep relic order aligned with assets/relics.webp. Briar Wolves claw, Crown Axemen swing their axes, and the Crown Eater breathes fire. Combat effects respect the device reduced motion setting.
+Game rules and map generation live in game.js. The card and relic illustrations use row-major CSS sprite sheets. Card sheet positions are keyed by ID in folios. Stiletto uses its own illustration. Keep relic order aligned with assets/relics.webp. Open the Bestiary from the title or map to inspect four regular foes, four elites and the Crown Eater. The map assigns enemies once per run. Combat effects respect the device reduced motion setting.
 
 ## Card art
 
