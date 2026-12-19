@@ -1,19 +1,19 @@
 const main=document.querySelector('main'), modal=document.querySelector('dialog')
 const heroes=[
   ['Knight',48,'#923529','Sun Guard','Start each turn with 2 block.','bash','wall'],
-  ['Wizard',36,'#2c4675','Moonfire','Burn deals 2 extra damage each turn it triggers.','ember','veil'],
-  ['Thief',40,'#345744','Sleight of Hand','Each card after your second deals 4 extra damage.','shiv','dash']
+  ['Wizard',44,'#2c4675','Moonfire','Burn deals 2 extra damage each turn it triggers.','ember','veil'],
+  ['Thief',36,'#345744','Sleight of Hand','Each card after your second deals 4 extra damage.','shiv','dash']
 ]
 const foes=[
-  ['Briar Wolf',34,[7,10,5]],
-  ['Crown Axeman',49,[10,7,14]],
-  ['The Crown Eater',70,[12,16,8,19]]
+  ['Briar Wolf',44,[9,13,7]],
+  ['Crown Axeman',68,[14,9,19]],
+  ['The Crown Eater',130,[16,22,11,26]]
 ]
 // Name, energy, damage, block, burn, draw
 const cards={
   cut:['Strike',1,7],guard:['Guard',1,0,6],
   bash:['Shield Bash',1,5,4],wall:['Rampart',2,0,16],
-  ember:['Kindle',1,4,0,4],veil:['Star Veil',1,0,7,0,1],
+  ember:['Kindle',1,5,0,5],veil:['Star Veil',1,0,8,0,1],
   shiv:['Stiletto',0,4],dash:['Sidestep',1,0,6,0,1],
   lance:['Sun Lance',2,19],rune:['Fire Sigil',1,2,0,7],
   parry:['Riposte',1,7,6],quill:['Quick Ink',0,3,0,0,1],
@@ -53,7 +53,7 @@ function shuffle(items){
 function fight(){
   phase='battle';const [name,base,hits]=foes[stage]
   const scale=stage===2?0:node.r
-  foe=[name,stage===2?88:base+scale*4,hits.map(x=>x+Math.floor(scale/2))]
+  foe=[name,base+scale*4,hits.map(x=>x+Math.floor(scale/2))]
   life=foe[1];burn=has(8)?5:0;turn=0
   pile=shuffle(deck);discard=[];hand=[];log=hero[4]
   begin()
@@ -202,7 +202,7 @@ function effects(id){
 }
 function card(id,i,action='play'){
   const [name,cost]=cards[id]
-  const face=`<span class="cost" aria-label="${cost} energy">${cost}</span>${miniature(id)}<b>${name}</b>${effects(id).join('<br>')}`
+  const face=`<span class="cost" aria-label="${cost} energy">${cost}</span>${miniature(id)}<b>${name}</b><span class="effects">${effects(id).join('<br>')}</span>`
   if(action==='read')return `<div class="paper card">${face}</div>`
   return `<button class="paper card" data-action="${action}" data-index="${i}" ${action==='play'&&cost>energy?'disabled':''}>${face}</button>`
 }
@@ -232,7 +232,7 @@ function take(i){
 }
 function finish(won){
   phase='finished'
-  main.innerHTML=`<small>❦ Gutenberg’s Fable ❦</small><h1>${won?'The manuscript is yours':'Your tale ends here'}</h1>${won?scene('victory'):`<img style="height:30vh" src="assets/${enemies[stage]}.webp" alt="">`}<p>${hero[0]} · ${battles} victories · ${owned.length} relics</p><button class="action" data-action="menu">Begin another tale</button>`
+  main.innerHTML=`<small>❦ Gutenberg’s Fable ❦</small><h1>${won?'The manuscript is yours':'Your tale ends here'}</h1>${won?scene('victory'):`<img style="height:30vh" src="assets/${enemies[stage]}.webp" alt="">`}<p>${hero[0]} · ${battles} victories · ${owned.length} relic${owned.length===1?'':'s'}</p><button class="action" data-action="menu">Begin another tale</button>`
 }
 
 // Each relic's index is also its position in the illustrated inventory.

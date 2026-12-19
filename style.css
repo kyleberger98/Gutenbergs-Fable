@@ -156,3 +156,10 @@ main:has(.cover){min-height:100svh;display:grid;place-items:center;padding:30px}
  @keyframes reveal{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0)}}
 }
 @media(max-width:720px){.vignette{width:110px}.vignette~h1{font-size:29px}.unit .seal{font-size:12px}}
+/* Keep card names level whether the rules run to one line or two. */
+.card{display:flex;flex-direction:column;justify-content:flex-start}
+/* Wide enemy art (wolf, dragon) gets more of the arena on phones so the boss never looks smaller than the hero. */
+@media(max-width:720px){
+ .arena .unit:first-child{width:38%}
+ .arena .unit.stage0,.arena .unit.stage2{width:58%}
+}
