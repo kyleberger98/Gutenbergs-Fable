@@ -4,11 +4,11 @@ def uri(p,t):
  return 'data:image/'+t+';base64,'+b64encode(p.read_bytes()).decode()
 js=Path('game.js').read_text()
 import json
-assets={p.stem:uri(p,'webp') for p in Path('assets').glob('*.webp') if p.stem in ['knight','thief','wizard','dragon']}
+assets={p.stem:uri(p,'webp') for p in Path('assets').glob('*.webp') if p.stem in ['knight','thief','wizard','dragon','wolf','axeman']}
 js='const art='+json.dumps(assets)+';\n'+js
 import re
 js=re.sub(r'assets/\$\{([^}]+)\}\.webp',r'${art[\1]}',js)
 css=Path('style.css').read_text().replace('keep.svg',uri(Path('keep.svg'),'svg+xml'))
-for name in ['cards','stiletto','map','relics']:
+for name in ['cards','stiletto','map','relics','encounters']:
  css=css.replace('assets/'+name+'.webp',uri(Path('assets/'+name+'.webp'),'webp'))
 Path('../Gutenbergs-Fable.html').write_text(Path('index.html').read_text().replace('assets/dragon.webp',assets['dragon']).replace('<link rel="stylesheet" href="style.css">','<style>'+css+'</style>').replace('<script src="game.js"></script>','<script>'+js+'</script>'))

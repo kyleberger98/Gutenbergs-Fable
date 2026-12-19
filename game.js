@@ -5,8 +5,8 @@ const heroes=[
   ['Thief',40,'#345744','Sleight of Hand','Each card after your second deals 4 extra damage.','shiv','dash']
 ]
 const foes=[
-  ['Hedge Wyrm',34,[7,10,5]],
-  ['Keep Stalker',49,[10,7,14]],
+  ['Briar Wolf',34,[7,10,5]],
+  ['Crown Axeman',49,[10,7,14]],
   ['The Crown Eater',70,[12,16,8,19]]
 ]
 // Name, energy, damage, block, burn, draw
@@ -28,6 +28,7 @@ function show(html){
 }
 document.querySelector('#help').onclick=()=>show('<h2>How to play</h2><p>Choose a hero and follow the golden seals up the map to defeat the Crown Eater. Tap a card to play it. The red tab shows its energy cost. You get 3 energy each turn.</p><p>Check the enemy’s next attack. Block absorbs damage for one turn. Burn hurts the enemy before it attacks, then drops by 1.</p><p>End your turn to discard your hand and draw five more. The discard pile reshuffles when needed. Win a duel to draft a card. Elites also grant relics. Visit abbeys to heal or remove a card. Vaults offer relics and scribes offer free cards. Refreshing resets your run.</p>')
 document.querySelector('#home').onclick=()=>{
+  if(resolving)return
   if(!['title','menu','finished'].includes(phase)) show('<p>Abandon this run?</p><button data-action="abandon">Return to title</button> ')
   else title()
 }
@@ -68,26 +69,127 @@ function draw(n){
     hand.push(pile.pop())
   }
 }
-function play(i){
-  if(phase!=='battle'||!hand[i]) return
+// All coordinates are measured from the rendered sprites, including on narrow screens.
+const enemies=['wolf','axeman','dragon']
+const scene=(id)=>`<div class="vignette ${id}" aria-hidden="true"></div>`
+const ink='#482219', red='#aa2f1b', blue='#254c72', gold='#edb94a'
+const shapes={
+  slash:'M-49 42 Q-11 -24 52 -48 Q4 -14 -49 42Z',
+  dagger:'M-38 -4H-19V-13H-14V-5L21 -5 39 0 21 5H-14V13H-19V4H-38Z',
+  arrow:'M-49 -6L-36 -1H17V-7L43 0 17 7V1H-36L-49 6 -42 0Z',
+  flame:'M-42 -12Q-12 0 -38 -25Q-16 -16 6 -16A17 17 0 1 1 6 16Q-20 16 -39 22L-19 6Z',
+  shield:'M0 -37L31 -26Q34 17 0 39Q-34 17 -31 -26ZM-4 -24H4V-11H18V-3H4V20H-4V-3H-18V-11H-4Z',
+  cross:'M-8 -30H8V-8H30V8H8V30H-8V8H-30V-8H-8Z',
+  bolt:'M12 -62L-21 2H-3L-15 49 28 -13H6L28 -62Z',
+  crescent:'M12 -34A36 36 0 1 0 35 15A31 31 0 0 1 12 -34Z',
+  star:'M0 -27L5 -6 21 -20 9 -3 31 0 8 5 20 22 3 9 0 33 -5 8 -20 19 -9 2 -32 0 -8 -5 -20 -19 -4 -8Z',
+  axe:'M-4 -49H4V51H-4ZM-38 -47Q-9 -31 16 -42V-19Q-15 -25 -38 -4Q-52 -26 -38 -47Z'
+}
+const moves={
+ cut:'slash',guard:'shield',bash:'bash',wall:'wall',ember:'fire',veil:'moon',
+ shiv:'knife',dash:'dodge',lance:'lance',rune:'brand',parry:'crosscut',quill:'ink',
+ oath:'oath',bolt:'comet',cup:'heal',storm:'lightning'
+}
+let resolving=false
+async function animateMove(move,damage,defense=0,healed=0,fire=0,enemy=false){
+  const arena=main.querySelector('.arena')
+  if(!arena || !arena.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return
+  const [heroImg,foeImg]=arena.querySelectorAll('img')
+  const from=enemy?foeImg:heroImg,to=enemy?heroImg:foeImg
+  const box=arena.getBoundingClientRect(),dir=enemy?-1:1
+  const point=el=>{
+    const b=el.getBoundingClientRect()
+    return [b.left+b.width/2-box.left,b.bottom-b.height*.41-box.top]
+  }
+  const [x,y]=point(from),[tx,ty]=point(to),delta=tx-x
+  const scale=Math.min(1,box.width/510)
+  const tasks=[],nodes=[]
+  function run(el,frames,duration,delay=0){
+    tasks.push(el.animate(frames,{duration,delay,easing:'ease-in-out'}).finished)
+  }
+  function place(left,top,cls){
+    const el=document.createElement('span')
+    el.className='fx '+cls;el.style.left=left+'px';el.style.top=top+'px'
+    el.setAttribute('aria-hidden','true');arena.append(el);nodes.push(el)
+    return el
+  }
+  function mark(shape,x0,y0,color,delay=0,size=1,angle=0,travel=0,drop=0){
+    const el=place(x0,y0,'glyph')
+    el.innerHTML=`<svg viewBox="-64 -64 128 128"><path d="${shapes[shape]}" stroke="${ink}" fill="${color}" stroke-width="2.6" stroke-linejoin="round" fill-rule="evenodd"/></svg>`
+    const frame=(k,s,opacity)=>({transform:`translate(${k*travel}px,${k*drop}px) rotate(${angle}deg) scale(${s*scale*size})`,opacity})
+    run(el,travel||drop?[frame(0,.6,0),frame(.18,1,1),frame(.95,1,1),frame(1,.8,0)]:
+      [frame(0,.2,0),frame(0,1.08,1),frame(0,1,1),frame(0,.96,0)],travel||drop?290:320,delay)
+  }
+  function label(a,b,str,color,delay){
+    const el=place(a,b,'amount');el.textContent=str;el.style.background=color
+    run(el,[{opacity:0,transform:'translate(-50%,0)'},{opacity:1,offset:.16,transform:'translate(-50%,-12px)'},{opacity:1,offset:.77,transform:'translate(-50%,-27px)'},{opacity:0,transform:'translate(-50%,-36px)'}],405,delay)
+  }
+  const burst=(at,height,delay=220)=>mark('star',at,height,gold,delay,.8)
+  const shot=(shape,color,angle=0,high=0)=>mark(shape,x,y-high,color,0,1,angle,delta,high)
+  const step=move==='dodge'?-.17:move==='burn'?0:(damage||enemy) ? .19 : .035
+  if(step)run(from,[{transform:'none'},{transform:`translate(${delta*step}px,-4px)`,offset:.45},{transform:'none'}],380)
+  switch(move){
+    case 'burn':case 'brand':mark('flame',tx,ty,red,0,1.45,-90);break
+    case 'fire':case 'breath':shot('flame',red,enemy?180:0);burst(tx,ty);break
+    case 'comet':shot('flame',red,20,65);burst(tx,ty);break
+    case 'lightning':mark('bolt',tx,ty,gold,50,1.3);burst(tx,ty);break
+    case 'ink':shot('arrow',ink);break
+    case 'knife':shot('dagger','#f9edd1');break
+    case 'lance':shot('arrow',gold);burst(tx,ty);break
+    case 'axe':mark('axe',tx,ty,'#b9c5c8',90,1.2,-46);break
+    case 'claw':for(let i=-1;i<=1;i++)mark('slash',tx+i*11,ty,red,80+i*30,.74,90);break
+    case 'bash':shot('shield',blue);burst(tx,ty);break
+    case 'crosscut':mark('slash',tx,ty,red,150,1,90);mark('slash',tx,ty,'#fff5d8',50);break
+    case 'slash':mark('slash',tx,ty,'#fff5d8',90,1.25);break
+    case 'heal':mark('cross',x,y,'#388062');break
+    case 'moon':mark('crescent',x,y,gold);break
+    case 'wall':for(let i=-1;i<=1;i++)mark('shield',x+i*26*scale,y,blue,50+i*40,.7);break
+    case 'oath':mark('star',x,y,gold,0,1.5);break
+    case 'shield':mark('shield',x,y,blue);break
+    case 'dodge':mark('arrow',x+dir*60,y,ink,0,.6,180,-110);break
+  }
+  if(defense)label(x,y-28,'+'+defense+' block',blue,80)
+  if(healed)label(x,y+18,'+'+healed+' HP','#205739',130)
+  if(fire)label(tx,ty+18,'+'+fire+' burn','#924814',170)
+  if(enemy&&block)mark('shield',tx+28*scale,ty,blue,140,.9)
+  if(damage){
+    run(to,[{transform:'none'},{transform:`translateX(${dir*14}px) rotate(${dir*4}deg)`},{transform:'none'}],190,205)
+    label(tx,ty-28,'−'+damage,red,190)
+  }else if(enemy)label(tx,ty-28,'Blocked',blue,190)
+  await Promise.allSettled(tasks)
+  nodes.forEach(el=>el.remove())
+}
+async function resolveMove(...args){
+  resolving=true
+  try{await animateMove(...args)}
+  catch(error){console.warn('Animation skipped',error)}
+  finally{resolving=false}
+}
+
+async function play(i){
+  if(resolving||phase!=='battle'||!hand[i]) return
   const id=hand[i], [name,cost,hit,shield=0,fire=0,extra=0]=cards[id]
   if(cost>energy)return
+  const previousHP=hp
   hand.splice(i,1);energy-=cost;played++
   const damage=hit+(has(2)&&played>2?4:0)
   life-=damage;block+=shield;burn+=fire;draw(extra)
   if(id==='cup')heal(5)
   else discard.push(id)
   log=name+' · '+[id==="cup"&&"Heal up to 5 HP",damage&&damage+' damage',shield&&shield+' block',fire&&fire+' burn',extra&&("Drew "+extra)].filter(Boolean).join(' · ')
+  await resolveMove(moves[id],damage,shield,hp-previousHP,fire)
   if(life<=0) return win()
   render()
 }
 function attack(){return foe[2][(turn-1)%foe[2].length]}
-function endTurn(){
-  if(phase!=='battle')return
+async function endTurn(){
+  if(resolving||phase!=='battle')return
   const fire=burn?burn+(has(1)?2:0):0
+  if(fire)await resolveMove('burn',fire)
   life-=fire;burn=Math.max(0,burn-1)
   if(life<=0)return win()
   const loss=Math.max(0,attack()-block)
+  await resolveMove(['claw','axe','breath'][stage],loss,0,0,0,true)
   hp-=loss
   if(hp<=0)return finish(false)
   log=(fire?'Burn dealt '+fire+'. ':'')+(loss?'You lost '+loss+' health.':'You blocked the entire attack.')
@@ -105,11 +207,11 @@ function card(id,i,action='play'){
   return `<button class="paper card" data-action="${action}" data-index="${i}" ${action==='play'&&cost>energy?'disabled':''}>${face}</button>`
 }
 function unit(name,asset,value,max,status){
-  return `<div class="unit ${asset==="dragon"?"stage"+stage:""}"><div class="seal">${status}</div><img src="assets/${asset}.webp" alt="">${name} · ${value}/${max}<meter min="0" max="${max}" value="${value}"></meter></div>`
+  return `<div class="unit ${enemies.includes(asset)?"stage"+stage:""}"><div class="seal">${status}</div><img src="assets/${asset}.webp" alt="">${name} · ${value}/${max}<meter min="0" max="${max}" value="${value}"></meter></div>`
 }
 function render(){
   main.innerHTML=`${bar()}
-  <section class="arena paper row">${unit(hero[0],hero[0].toLowerCase(),hp,maxHP,block+' block')}${unit(foe[0],'dragon',life,foe[1],'Attack · '+attack()+''+(burn?' · '+burn+' burn':''))}</section>
+  <section class="arena paper row">${unit(hero[0],hero[0].toLowerCase(),hp,maxHP,block+' block')}${unit(foe[0],enemies[stage],life,foe[1],['Claw','Axe','Fire'][stage]+' · '+attack()+(burn?' · '+burn+' burn':''))}</section>
   <div class="row"><strong>${energy}/${turn===1&&has(7)?4:3} energy</strong><span>Turn ${turn} · Draw ${pile.length} · Discard ${discard.length}</span><button class="action" data-action="end">End turn</button></div>
   <div id="log" aria-live="polite">${log}</div><div class="hand">${hand.map((id,i)=>card(id,i)).join('')||'End your turn to draw more cards.'}</div>`
 }
@@ -130,7 +232,7 @@ function take(i){
 }
 function finish(won){
   phase='finished'
-  main.innerHTML=`<small>❦ Gutenberg’s Fable ❦</small><h1>${won?'The manuscript is yours':'Your tale ends here'}</h1><img style="height:30vh" src="assets/${won?hero[0].toLowerCase():'dragon'}.webp" alt=""><p>${hero[0]} · ${battles} victories · ${owned.length} relics</p><button class="action" data-action="menu">Begin another tale</button>`
+  main.innerHTML=`<small>❦ Gutenberg’s Fable ❦</small><h1>${won?'The manuscript is yours':'Your tale ends here'}</h1>${won?scene('victory'):`<img style="height:30vh" src="assets/${enemies[stage]}.webp" alt="">`}<p>${hero[0]} · ${battles} victories · ${owned.length} relics</p><button class="action" data-action="menu">Begin another tale</button>`
 }
 
 // Each relic's index is also its position in the illustrated inventory.
@@ -144,8 +246,8 @@ const relics=[
  ['Pilgrim’s Lamp','Apply 5 burn at the start of each battle.']
 ]
 const sites={
- battle:['⚔','Duel','Defeat a dragon to draft a card.'],
- elite:['✹','Elite','Fight a stronger dragon for a relic and a card.'],
+ battle:['⚔','Duel','Defeat a Briar Wolf to draft a card.'],
+ elite:['✹','Elite','Fight the Crown Axeman for a relic and a card.'],
  rest:['✚','Abbey','Recover 14 health or remove a card.'],
  treasure:['❖','Vault','Choose a permanent relic for this run.'],
  ink:['✒','Scribe','Add a card to your deck without a fight.'],
@@ -224,7 +326,7 @@ function visit(c){
  if(node.type==='ink')return draft('The travelling scribe')
  if(node.type==='rest'){
    phase='rest'
-   main.innerHTML=bar()+'<h1>Abbey of Thorns</h1><p>The monks offer a bed or a clean page.</p><button class="action" data-action="heal">Heal 14 HP</button> <button class="action" data-action="forget">Remove a card</button>'
+   main.innerHTML=bar()+scene('abbey')+'<h1>Abbey of Thorns</h1><p>The monks offer a bed or a clean page.</p><button class="action" data-action="heal">Heal 14 HP</button> <button class="action" data-action="forget">Remove a card</button>'
    return
  }
  stage=node.type==='boss'?2:node.type==='elite'?1:0
@@ -239,7 +341,7 @@ function treasure(){
  phase='treasure'
  choices=shuffle([3,4,5,6,7,8].filter(id=>!has(id))).slice(0,2)
  if(!choices.length)return chart()
- main.innerHTML=bar()+'<h1>Choose a relic</h1><p>Its blessing lasts for this run.</p><div class="treasures">'+choices.map(id=>`<button class="paper" data-action="claim" data-index="${id}">${relicTile(id)}</button>`).join('')+'</div>'
+ main.innerHTML=bar()+scene('vault')+'<h1>Choose a relic</h1><p>Its blessing lasts for this run.</p><div class="treasures">'+choices.map(id=>`<button class="paper" data-action="claim" data-index="${id}">${relicTile(id)}</button>`).join('')+'</div>'
 }
 function claim(id){
  if(phase!=='treasure'||!choices.includes(id))return
@@ -251,7 +353,7 @@ function claim(id){
 function draft(title){
  phase='reward'
  choices=shuffle(['lance','rune','parry','quill','oath','bolt','cup','storm',hero[5],hero[6]]).slice(0,3)
- main.innerHTML=bar()+`<small>${title}</small><h1>Inscribe a card</h1><p>Choose one card to keep for the rest of the run.</p><div class="hand">${choices.map((id,i)=>card(id,i,'take')).join('')}</div><button class="action" data-action="take" data-index="-1">Skip reward</button>`
+ main.innerHTML=bar()+scene(node.type==='ink'?'scribe':'victory')+`<small>${title}</small><h1>Inscribe a card</h1><p>Choose one card to keep for the rest of the run.</p><div class="hand">${choices.map((id,i)=>card(id,i,'take')).join('')}</div><button class="action" data-action="take" data-index="-1">Skip reward</button>`
 }
 function archive(){
  show('<div class="collection"><h2>The card book</h2><div class="hand">'+Object.keys(cards).map((id,i)=>card(id,i,'read')).join('')+'</div><h2>Relics</h2>'+relics.map((_,i)=>relicTile(i)).join('')+'</div>')
@@ -269,7 +371,7 @@ const actions = new Map(Object.entries({
 }))
 document.addEventListener('click', event => {
   const button = event.target.closest('button[data-action]')
-  if (!button || button.disabled) return
+  if (!button || button.disabled || (resolving && !modal.open)) return
   const run = actions.get(button.dataset.action)
   if (run) run(Number(button.dataset.index))
 })

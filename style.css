@@ -52,10 +52,7 @@ small{font-size:10px}
 }
 @media(max-width:720px){.unit img{height:clamp(110px,18vh,180px)}.hero span:last-child{min-height:0}.hand{margin:12px auto}.row{font-size:14px}}
 @media(min-width:721px) and (max-height:840px){main{padding:22px 20px}.arena{margin:12px auto}.grid{margin:20px auto}.hero img{height:28vh}.hand{margin:14px auto}}
-.stage0 img{transform:scale(.78);transform-origin:bottom}
-.stage1 img{filter:hue-rotate(162deg)}
-.stage2 img{filter:hue-rotate(-33deg) saturate(1.5)}
-.unit img{object-position:bottom}.stage0 img{transform:scale(.9)}
+.unit img{object-position:bottom}
 .nav{max-width:880px;margin:0 auto 18px;color:var(--gold)}
 .nav button{border-bottom:1px solid #967744;padding:6px}
 .atlas{display:flex;align-items:center;justify-content:center;gap:5%;margin:auto}
@@ -138,3 +135,17 @@ main:has(.cover){min-height:100svh;display:grid;place-items:center;padding:30px}
  .cover h1{font-size:clamp(42px,12vw,58px);margin-bottom:24px}
 }
 .cover nav[hidden]{display:none}
+.arena{overflow:hidden}
+.fx{position:absolute;pointer-events:none;z-index:3}
+.glyph{width:128px;height:128px;margin:-64px;opacity:0}
+.glyph svg{display:block;width:100%}
+.amount{color:#fff4cd;font-weight:bold;white-space:nowrap;opacity:0;padding:4px 9px;border:2px solid #f9d17c;z-index:4}
+.vignette{background:url(assets/encounters.webp) 0 0/200% 200%;width:clamp(98px,19vh,185px);aspect-ratio:1;border:4px double #a67b43;outline:2px solid #e9bb70;margin:12px auto 18px;border-radius:48% 48% 3px 3px / 20% 20% 3px 3px}
+.vault{background-position:100% 0}
+.scribe{background-position:0 100%}
+.victory{background-position:100% 100%}
+@media(prefers-reduced-motion:no-preference){
+ .vignette{animation:reveal .4s ease-out}
+ @keyframes reveal{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0)}}
+}
+@media(max-width:720px){.vignette{width:110px}.vignette~h1{font-size:29px}.unit .seal{font-size:12px}}
