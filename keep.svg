@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 380" fill="#ad763b" stroke="#895426" stroke-width="2">
+<defs>
+<g id="spire"><path d="M-16 0v-102h32V0" fill="#d3a969"/><path d="M-22-102L0-174l22 72zM0-174v-23l35 8-35 6"/><path d="M-3-75v-10q3-10 6 0v10z"/></g>
+</defs>
+<circle cx="500" cy="136" r="85" fill="#fff5ba" stroke="#c79239"/>
+<use href="#spire" x="500" y="260"/><use href="#spire" x="450" y="300"/><use href="#spire" x="550" y="300"/>
+<path d="M450 290v-96h20v10h20v-10h20v10h20v-10h20v96" fill="#d6a059"/>
+<path d="M0 280Q250 185 450 260T1000 186V380H0" fill="#bb935c"/>
+<path d="M0 190Q220 315 455 258T1000 270V380H0" fill="#dec28a"/>
+<path d="M0 311Q270 275 500 318T1000 296V380H0" fill="#977039"/>
+</svg>

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gutenberg’s Fable</title>
+<link rel="stylesheet" href="style.css">
+<header><button id="home">❧ &nbsp; Gutenberg’s Fable</button><button id="help">How to play &nbsp; ✧</button></header>
+<main>
+  <section class="cover" aria-label="Main menu">
+    <div class="frontispiece">
+      <img src="assets/dragon.webp" alt="The Crown Eater, a four-legged dragon">
+      <i>Every death is a first draft.</i>
+    </div>
+    <div class="titlepage">
+      <h1>Gutenberg’s<br>Fable</h1>
+      <nav aria-label="Game">
+        <button class="action" onclick="menu()">Begin a tale</button>
+        <button onclick="archive()">Cards &amp; relics</button>
+        <button onclick="document.querySelector('#help').click()">How to play</button>
+      </nav>
+      <noscript>Open this file in a browser with JavaScript enabled to play.</noscript>
+    </div>
+  </section>
+</main>
+<dialog><button class="dismiss" onclick="this.parentElement.close()">Close</button><article></article></dialog>
+<script src="game.js"></script>
+</html>
