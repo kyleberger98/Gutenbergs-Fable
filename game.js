@@ -57,10 +57,19 @@ const groups={
  crypt:{name:'The Quiet Crypt',members:['levy','cantor'],map:'0% 0%',relic:'bell',tip:'Rush the Cantor, or drop the Levy to buy a turn. If the Levy falls, the Cantor will try to raise it.'},
  court:{name:'The Gutter Court',members:['rat','ratking'],map:'0% 100%',relic:'key',tip:'The King calls his court. Cut down the rats or go straight for the crown: when he falls, they flee.'}
 }
+// Alternate bosses. tell: row of three-challengers.webp (map emblem, then the two combat cues).
+beasts.blackknight=['The Black Knight',90,[['Raven Guard',6,'bash'],['Open Steel',22,'axe']],'Raises his raven shield with 10 armor and bashes for 6, then swings Open Steel for 22. Break the armor during the guard turn and the swing drops to 12.',{art:'expansion/black-knight',knight:1,tell:'0%',hint:'Break his guard to weaken his next swing.'}]
+beasts.jester=['The Court Jester',82,[['Toss',8,'knife'],['Fool’s Wager',6,'slash'],['Encore',15,'crosscut']],'Tosses for 8, wagers 6 with a +9 bonus, then performs an Encore for 15. On the wager turn you get a Last Laugh card that cancels the bonus.',{art:'expansion/court-jester',jester:1,tell:'100%',hint:'Spend one energy to turn his prank against him, or block the hit.'}]
+beasts.saint=['The False Saint',118,[['Procession',15,'stone'],['Poisoned Grace',11,'fire'],['Judgment',24,'lightning']],'Walks in procession for 15, offers a poisoned cup for 11, then passes Judgment for 24. On the cup turn every HP you heal adds 2 to her attack, up to 10.',{art:'expansion/false-saint',saint:1,tell:'50%',hint:'Save healing for the turn after the serpent’s cup.'}]
+beasts.redwing[4].hint='Hold your strongest defense for her dive.'
+beasts.dragon[4]={hint:'Brace for the Inferno on every fourth turn.'}
+// Each act rolls one boss when its map is made. The choice is stored on the map's final node.
 const acts=[
- {name:'The King’s Road',numeral:'I',battle:['wolf','hare','boar','goose','guardpost'],elite:['axeman','snail','bishop','crypt'],boss:'redwing'},
- {name:'The Crown Road',numeral:'II',battle:['wolf2','hare2','boar2','goose2'],elite:['axeman2','snail2','bishop2','griffin2','court'],boss:'dragon'}
+ {name:'The King’s Road',numeral:'I',battle:['wolf','hare','boar','goose','guardpost'],elite:['axeman','snail','bishop','crypt'],bosses:['redwing','blackknight','jester']},
+ {name:'The Crown Road',numeral:'II',battle:['wolf2','hare2','boar2','goose2'],elite:['axeman2','snail2','bishop2','griffin2','court'],bosses:['dragon','saint']}
 ]
+const bossOf=(r=road)=>r[r.length-1][0].enemy
+const tellTile=(row,col)=>`background-position:${col} ${row}`
 const enemies=Object.keys(beasts)
 const artOf=id=>groups[id]?artOf(groups[id].members[0]):(beasts[id][4]||{}).art||id
 // Fight state: foes is the list of enemies, T the enemy the player is aiming at.
@@ -69,16 +78,23 @@ let foes=[],T=null,fallen=null
 const alive=()=>foes.filter(e=>e.hp>0)
 // Intents are chosen at the start of each player turn and locked until the enemy acts.
 const intentOf=e=>e.intent||e.hits[(turn-1)%e.hits.length]
-const swingOf=e=>{const n=intentOf(e)[1];return n?Math.max(0,n-e.frost):0}
+// The False Saint's cup penalty adds to her Poisoned Grace; frost is subtracted once, after it.
+const swingOf=e=>{const [label,n]=intentOf(e);const add=label==='Poisoned Grace'?e.penalty||0:0;return n?Math.max(0,n+add-e.frost):0}
 // A raised pavise turns single-target attacks on the guard's allies onto the guard.
 const guardFor=e=>foes.find(g=>g!==e&&g.hp>0&&g.raised)
 function retarget(){if(!T||T.hp<=0)T=alive()[0]||T;return T}
 // Per-fight state for group encounters: the Cantor's single raise and the Passing Bell.
-let raise='none',bellRung=false,uidNext=0,scaling={}
+let raise='none',bellRung=false,uidNext=0,scaling={},graceOpen=false
 const liveRats=()=>alive().filter(e=>e.o.vanish).length
 function chooseIntent(e){
   if(e.o.raiser&&raise==='pending'){raise='due';return ['Raise Dead',0,'raise']}
   const next=e.hits[(turn-1)%e.hits.length]
+  // The Black Knight starts each guard turn with 10 armor. Breaking it lowers the next Open Steel.
+  if(e.o.knight&&next[0]==='Raven Guard'){e.armor=10;e.broken=false;return next}
+  if(e.o.knight&&next[0]==='Open Steel')return e.broken?e.steelLow:next
+  // The Jester's wager adds 9 until Last Laugh is paid.
+  if(e.o.jester&&next[0]==='Fool’s Wager')return [next[0],next[1]+9,next[2]]
+  if(e.o.saint&&next[0]==='Poisoned Grace'){e.penalty=0;graceOpen=true}
   // Capped calls become a swipe when the intent is chosen, so the shown intent never changes mid-turn.
   if(e.o.king&&next[2]==='summon'&&(e.called>=2||liveRats()>=2))return e.swipe
   return next
@@ -94,8 +110,8 @@ let fallNote=''
 function damageFoe(e,n){const was=e.hp;e.hp-=n;if(was>0&&e.hp<=0)onFall(e)}
 function bestiary(){
  const row=(id,rank)=>{const [name,,,tip,o={}]=beasts[id];return `<div class="relic beast ${o.elder?'elder':''}"><img src="assets/${artOf(id)}.webp" alt=""><div><b>${name}</b> · ${rank}<br>${tip}</div></div>`}
- show('<h2>Bestiary</h2>'+acts.map(a=>'<h3>Act '+a.numeral+': '+a.name+'</h3>'+[...a.battle,...a.elite,a.boss].map(id=>{
-   const rank=a.boss===id?'Boss':a.elite.includes(id)?'Elite':'Duel',g=groups[id]
+ show('<h2>Bestiary</h2>'+acts.map(a=>'<h3>Act '+a.numeral+': '+a.name+'</h3>'+[...a.battle,...a.elite,...a.bosses].map(id=>{
+   const rank=a.bosses.includes(id)?'Boss, one per run':a.elite.includes(id)?'Elite':'Duel',g=groups[id]
    if(!g)return row(id,rank)
    return (g.map?`<div class="relic beast"><span class="art crypt-map" style="background-position:${g.map}" aria-hidden="true"></span><div><b>${g.name}</b> · ${rank}<br>${g.tip}</div></div>`:'')+g.members.map(m=>row(m,rank+', '+g.name)).join('')
  }).join('')).join(''))
@@ -168,7 +184,9 @@ const cards={
   pike:K('Pike Guard',1,'atk',-1,'bestiary','c','Deal 3 damage. Gain 8 block.',()=>{hit(3);gain(8)},{mv:'thrust',up:U('Deal 5 damage. Gain 11 block.',()=>{hit(5);gain(11)})}),
   shell:K('Shell Keep',2,'skill',-1,'bestiary','u','Gain 13 block. Draw 1 card.',()=>{gain(13);drawN(1)},{mv:'fortify',up:U('Gain 17 block. Draw 1 card.',()=>{gain(17);drawN(1)})}),
   tithe:K('Tithe',1,'skill',-1,'bestiary','u','Gain 4 block. Draw 2 cards.',()=>{gain(4);drawN(2)},{mv:'oath',up:U('Gain 7 block. Draw 2 cards.',()=>{gain(7);drawN(2)})}),
-  swoop:K('Red Dive',3,'atk',-1,'bestiary','r','Deal 29 damage.',()=>hit(29),{mv:'dive',up:U('Deal 38 damage.',()=>hit(38))})
+  swoop:K('Red Dive',3,'atk',-1,'bestiary','r','Deal 29 damage.',()=>hit(29),{mv:'dive',up:U('Deal 38 damage.',()=>hit(38))}),
+  // The Court Jester's temporary card. Never enters the deck, can't be upgraded or copied, ignores Echo.
+  laugh:K('Last Laugh',1,'atk',-1,'wager','b','Deal 6 damage to the Jester and cancel his +9 wager. Gone at the end of the turn.',()=>{const j=foes.find(f=>f.o.jester&&f.hp>0);if(j){T=j;hit(6);if(intentOf(j)[0]==='Fool’s Wager')j.intent=[j.intent[0],j.intent[1]-9,j.intent[2]]}},{tok:1,laugh:1,mv:'knife'})
 }
 // Look up a card by deck ID. An ID ending in + is the upgraded version.
 function cd(id){
@@ -198,7 +216,7 @@ function show(html){
   modal.showModal()
   modal.scrollTop=0
 }
-document.querySelector('#help').onclick=()=>show('<h2>How to play</h2><p>Choose a hero and follow the gold-rimmed stops up the map to defeat Redwing, then take the Crown Road to the Crown Eater. Tap a card to play it. The red tab shows its energy cost. You get 3 energy each turn.</p><p>Check the enemy’s next attack. Block absorbs damage for one turn. Burn hurts the enemy before it attacks, then drops by 1.</p><p>End your turn to discard your hand and draw five more. The discard pile reshuffles when needed. Win a duel for gold and a card. Elites also grant relics. Visit abbeys to heal, erase a card or illuminate one. Vaults offer relics and scribes offer free cards. Merchants sell cards, relics and erasures for gold, and wayside stops hold small stories with choices. Your run saves after every stop, so you can close the page and continue later.</p><p>When more than one enemy appears, tap an enemy, or Tab to it and press Enter, to aim your attacks. Arrow keys switch targets. A raised pavise sends attacks on the guard’s allies to the guard; Pierce gets past it and Cleave hits every enemy. Each enemy shows its intent for the turn; a Bone Cantor spends a turn raising its fallen Levy unless you stop it, and the Rat King’s court flees when he falls.</p><p>Each hero drafts only their own cards, built around three strategies. Mix them: the strongest decks join two together.</p>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'.</b> '+v+'</p>').join(''))
+document.querySelector('#help').onclick=()=>show('<h2>How to play</h2><p>Choose a hero and follow the gold-rimmed stops up the map to defeat the guardian of the King’s Road, then take the Crown Road to its master. The map shows which boss waits at the end of each road. Tap a card to play it. The red tab shows its energy cost. You get 3 energy each turn.</p><p>Check the enemy’s next attack. Block absorbs damage for one turn. Burn hurts the enemy before it attacks, then drops by 1.</p><p>End your turn to discard your hand and draw five more. The discard pile reshuffles when needed. Win a duel for gold and a card. Elites also grant relics. Visit abbeys to heal, erase a card or illuminate one. Vaults offer relics and scribes offer free cards. Merchants sell cards, relics and erasures for gold, and wayside stops hold small stories with choices. Your run saves after every stop, so you can close the page and continue later.</p><p>When more than one enemy appears, tap an enemy, or Tab to it and press Enter, to aim your attacks. Arrow keys switch targets. A raised pavise sends attacks on the guard’s allies to the guard; Pierce gets past it and Cleave hits every enemy. Each enemy shows its intent for the turn; a Bone Cantor spends a turn raising its fallen Levy unless you stop it, and the Rat King’s court flees when he falls.</p><p>Each hero drafts only their own cards, built around three strategies. Mix them: the strongest decks join two together.</p>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'.</b> '+v+'</p>').join(''))
 document.querySelector('#home').onclick=()=>{
   if(resolving)return
   if(!['title','menu','finished'].includes(phase)) show('<p>Abandon this run?</p><button data-action="abandon">Return to title</button> ')
@@ -234,14 +252,14 @@ function makeFoe(id,start){
   const max=Math.round((base+scale*(many?3:4))*tough)
   return {uid:'e'+(uidNext++),id,name,max,hp:max,o,hits:hits.map(([label,n,move])=>[label,lift(n),move]),
     burn:start&&has(8)?5:0,frost:start&&has('crown')?5:0,mark:start&&has('horn')?3:0,armor:0,raised:!!o.guard,
-    called:0,swipe:o.king?['Swipe',lift(o.swipe),'claw']:null}
+    called:0,swipe:o.king?['Swipe',lift(o.swipe),'claw']:null,steelLow:o.knight?['Open Steel',lift(12),'axe']:null,penalty:0,broken:false}
 }
 function fight(){
   phase='battle'
   block=0
   const members=groups[node.enemy]?groups[node.enemy].members:[node.enemy]
   scaling={scale:stage===2?0:node.r,bump:[asc>=2?1:0,asc>=7?2:0,asc>=10?3:0][stage],tough:[1,asc>=1?1.15:1,asc>=3?1.15:1][stage],many:members.length>1}
-  uidNext=0;raise='none';bellRung=false;fallNote=''
+  uidNext=0;raise='none';bellRung=false;fallNote='';graceOpen=false
   foes=members.map(id=>makeFoe(id,true))
   T=foes[0];fallen=null;turn=0
   valor=has('lion')?2:0;lost=nextEnergy=0;echo=0;mirror=has('mirror')
@@ -257,7 +275,10 @@ function begin(){
   valor+=P.vow
   for(const e of alive()){if(P.permafrost)addFrost(P.permafrost,e);if(P.hunter)addMark(P.hunter,e)}
   for(const e of alive()){e.fresh=false;e.intent=chooseIntent(e)}
-  draw((turn===1&&has(4)?6:5)+P.shirt+(has('dice')?1:0))
+  const wager=alive().some(e=>e.o.jester&&intentOf(e)[0]==='Fool’s Wager')
+  const want=(turn===1&&has(4)?6:5)+P.shirt+(has('dice')?1:0)
+  draw(wager?Math.min(want,9):want)
+  if(wager)hand.push('laugh')
   if(has('belt'))give('knife')
   if(P.shirt){lose(2*P.shirt);energy+=P.shirt;turnEnergy+=P.shirt}
   render()
@@ -267,6 +288,7 @@ function pierce(raw){
   retarget()
   const stop=piercing?0:Math.min(raw,T.armor)
   T.armor-=stop;absorbed+=stop;damageFoe(T,raw-stop)
+  if(T.o.knight&&stop>0&&T.armor===0&&intentOf(T)[0]==='Raven Guard'&&!T.broken){T.broken=true;fallNote+=' The raven guard breaks: Open Steel will deal '+T.steelLow[1]+'.'}
   return raw-stop
 }
 // Repeated hits move on to the next living enemy if the target falls. Cleave hits each enemy in turn.
@@ -296,7 +318,7 @@ function hurt(n){
 }
 function drawN(n){draw(Math.min(n,10-hand.length))}
 function give(id){if(hand.length<10)hand.push(id)}
-function tossOne(){if(hand.length)drop(hand.splice(Math.floor(Math.random()*hand.length),1)[0])}
+function tossOne(){const can=hand.map((id,i)=>id==='laugh'?-1:i).filter(i=>i>=0);if(can.length)drop(hand.splice(can[Math.floor(Math.random()*can.length)],1)[0])}
 // Discarding an unplayed card fires Sly, Cutpurse and Smoke Pouch. Tokens vanish.
 function drop(id){
   const c=cd(id)
@@ -305,7 +327,8 @@ function drop(id){
   if(has('pouch'))block+=2
   if(!c.tok)discard.push(id)
 }
-function dropAll(){const gone=hand;hand=[];gone.forEach(drop)}
+// Last Laugh stays in hand through discards; it only leaves when played or when the turn ends.
+function dropAll(){const gone=hand.filter(id=>id!=='laugh');hand=hand.filter(id=>id==='laugh');gone.forEach(drop)}
 function draw(n){
   while(n--){
     if(!pile.length){pile=shuffle(discard);discard=[]}
@@ -451,7 +474,8 @@ function cast(i){
   if(c.k==='atk'&&++attacks===3&&has('spurs'))valor++
   sleight=has(2)&&played>2?4:0
   let times=1
-  if(mirror){times=2;mirror=false}
+  if(c.laugh){}
+  else if(mirror){times=2;mirror=false}
   else if(echo>0&&baseId(id)!=='echo'){times=2;echo--}
   cleaving=!!c.cleave;piercing=!!c.pierce
   // A second play (Echo or the Mirror) finds the next living enemy if the first one fell.
@@ -475,6 +499,7 @@ async function endTurn(){
   if(resolving||phase!=='battle')return
   const before=sumHP(),aimed=retarget(),aimedHP=Math.max(0,aimed.hp);absorbed=0;sleight=0;fallNote=''
   if(has('lodestone'))nextEnergy+=Math.min(2,energy)
+  hand=hand.filter(id=>id!=='laugh')
   dropAll()
   const sly=before-sumHP()
   if(sly>0){fx={uid:aimed.uid,swing:0};await resolveMove('knife',aimedHP-Math.max(0,aimed.hp))}
@@ -508,6 +533,7 @@ async function endTurn(){
     fx={uid:e.uid,swing}
     await resolveMove(move,loss,e.armor,drain,0,true)
     e.hp+=drain
+    if(e.o.saint&&label==='Poisoned Grace'){graceOpen=false;e.penalty=0}
     hurt(loss)
     if(amount)e.frost=Math.max(0,e.frost-1)
     if(hp<=0)return finish(false)
@@ -520,7 +546,7 @@ async function endTurn(){
   begin()
 }
 function card(id,i,action='play',note=''){
-  const c=cd(id),way=c.s==='bestiary'?'Bestiary':c.h>=0&&heroes[c.h][7].find(s=>s[0]===c.s)[1]
+  const c=cd(id),way=c.s==='bestiary'?'Bestiary':c.s==='wager'?'The Jester’s wager':c.h>=0&&heroes[c.h][7].find(s=>s[0]===c.s)[1]
   const tag=[way,c.r!=='b'&&`<span class="rar-${c.r}">${rarities[c.r]}</span>`].filter(Boolean).join(' · ')
   const kw=c.cleave?icon('cleave','Cleave'):c.pierce?icon('pierce','Pierce'):''
   const face=`<span class="cost" aria-label="${c.c} energy">${c.c}</span>${miniature(id)}<b>${c.n}</b><span class="effects">${tag?`<i class="way">${tag}</i>`:''}${kw}${c.t}</span>${note}`
@@ -546,8 +572,19 @@ function foeUnit(e,i){
   const what=move==='raise'?icon('raise','Raise Dead'):move==='summon'?icon('summon','Call the Court'):label
   const seal=(foes.length>1&&e.hp>0?order+' · ':'')+what+(n?' · '+swingOf(e):'')
   const herald=move==='summon'&&e.hp>0?`<span class="herald" aria-hidden="true"></span>`:''
-  const notes=[e.armor&&e.armor+' armor',e.burn&&e.burn+' burn',e.frost&&e.frost+' frost',e.mark&&e.mark+' Mark',guard&&icon('protect','Protected'),e.raised&&foes.some(f=>f!==e&&f.hp>0)&&icon('protect','Pavise up')]
-  const body=`<div class="seal">${seal}</div>${herald}<img src="assets/${pic}.webp" alt="">${e.name} · ${Math.max(0,e.hp)}/${e.max}<meter min="0" max="${e.max}" value="${Math.max(0,e.hp)}"></meter><span class="notes">${notes.filter(Boolean).join(' · ')||'&nbsp;'}</span>`
+  const t=e.o.tell
+  // A cue is a medallion over the art; its wording goes into the notes line and the screen reader label.
+  const said=[]
+  const tell=(col,caption,short)=>{said.push(short);return `<span class="tell" role="img" aria-label="${caption}" title="${caption}"><span class="tell-art" style="${tellTile(t,col)}"></span></span>`}
+  let cue='',next=''
+  if(e.o.knight&&e.hp>0){
+    if(label==='Raven Guard'){cue=tell('50%',`Raven Guard: bash ${swingOf(e)}, ${e.armor} armor`,'');next=`Next: Open Steel ${e.broken?e.steelLow[1]:e.hits[1][1]}${e.broken?' (guard broken)':' unless the guard breaks'}`}
+    else cue=tell('100%',`Open Steel: swing for ${swingOf(e)}`,'')
+  }
+  if(e.o.saint&&e.hp>0&&label==='Poisoned Grace')cue=tell('50%',`Poisoned Grace: ${swingOf(e)} damage`,'')+tell('100%',`Thornheart: +${e.penalty||0} from healing, max +10`,`Thornheart +${e.penalty||0} of 10 from healing`)
+  if(e.o.jester&&e.hp>0&&label==='Fool’s Wager')cue=tell('50%',`Fool’s Wager: ${swingOf(e)} damage${n>e.hits[1][1]?', Last Laugh cancels 9':', wager cancelled'}`,n>e.hits[1][1]?'Last Laugh cancels 9':'Wager cancelled')
+  const notes=[next,...said,e.armor&&e.armor+' armor',e.burn&&e.burn+' burn',e.frost&&e.frost+' frost',e.mark&&e.mark+' Mark',guard&&icon('protect','Protected'),e.raised&&foes.some(f=>f!==e&&f.hp>0)&&icon('protect','Pavise up')]
+  const body=`<div class="seal" aria-label="${label}${n?', '+swingOf(e)+' damage':''}">${seal}</div>${herald}${cue?`<span class="tells">${cue}</span>`:''}<img src="assets/${pic}.webp" alt="">${e.name} · ${Math.max(0,e.hp)}/${e.max}<meter min="0" max="${e.max}" value="${Math.max(0,e.hp)}"></meter><span class="notes">${notes.filter(Boolean).join(' · ')||'&nbsp;'}</span>`
   const cls=`unit foe stage${stage} ${['wolf','dragon'].includes(pic)?'wide':''} ${e.o.elder?'elder':''} ${e.o.small?'small':''} ${e.hp<=0?'fallen':''}`
   if(foes.length<2)return `<div class="${cls}" data-uid="${e.uid}">${body}</div>`
   if(e.hp<=0)return `<div class="${cls}" data-uid="${e.uid}" aria-label="${e.name}, defeated">${body}</div>`
@@ -582,6 +619,7 @@ function inspect(){
 // Rewards
 const purse=n=>Math.round(n*(asc>=6?.75:1))
 function win(){
+  graceOpen=false;hand=hand.filter(id=>id!=='laugh')
   battles++
   if(has(5))heal(4)
   const coins=purse([12+Math.floor(Math.random()*9),28+Math.floor(Math.random()*11),80][stage])
@@ -591,7 +629,8 @@ function win(){
 function rewards(){
   const coins=node.reward
   if(stage===2&&act===2)return finish(true)
-  if(stage===2)return node.claimed?draft('The queen’s hoard','boss'):treasure('boss',`${foes[0]?foes[0].name:'The queen'} falls · +${coins} gold`)
+  const boss=beasts[node.enemy]?beasts[node.enemy][0]:'The guardian'
+  if(stage===2)return node.claimed?draft(boss+'’s hoard','boss'):treasure('boss',`${boss} falls · +${coins} gold`)
   if(stage===1)return node.claimed?draft('Elite defeated','elite'):treasure('elite',`Elite defeated · +${coins} gold`)
   draft(`${foes.length?groups[node.enemy]?groups[node.enemy].name+' cleared':foes[0].name+' defeated':'Victory'} · +${coins} gold`,'duel')
 }
@@ -645,6 +684,7 @@ const sites={
 }
 function placeName(n){return n.enemy?(groups[n.enemy]?groups[n.enemy].name:beasts[n.enemy][0]):sites[n.type][1]}
 function landmark(type,id){
+ if(id&&beasts[id]&&beasts[id][4]&&beasts[id][4].tell)return `<span class="landmark tell-art" aria-hidden="true" style="${tellTile(beasts[id][4].tell,'0%')}"></span>`
  if(id&&groups[id]&&groups[id].map)return `<span class="landmark crypt-map" aria-hidden="true" style="background-position:${groups[id].map}"></span>`
  const pic=id&&artOf(id),o=id&&!groups[id]&&beasts[id][4]||{}
  if(id&&!['wolf','axeman','dragon'].includes(pic))
@@ -655,7 +695,12 @@ function landmark(type,id){
 }
 let road,trail,owned,node,maxHP,battles,heroIndex,gold,act,asc,removeCost,seen,attacks,myTurn,thorned,mirror,picking
 const has=id=>owned.includes(typeof id==='string'?R[id]:id)
-const heal=n=>hp=Math.min(maxHP,hp+n)
+function heal(n){
+  const before=hp;hp=Math.min(maxHP,hp+n)
+  const got=hp-before,saint=graceOpen&&foes.find(f=>f.o.saint&&f.hp>0)
+  if(saint&&got>0){const was=saint.penalty;saint.penalty=Math.min(10,saint.penalty+2*got);if(saint.penalty>was)fallNote+=' The serpent’s cup stirs: Poisoned Grace +'+saint.penalty+'.'}
+  return got
+}
 // Art is keyed by card, independent of the order in the rules table.
 // Nudge the irregular manuscript margins at the edges of the sheet.
 const folios = {
@@ -678,6 +723,7 @@ const cell=n=>`background-position:${n%3*50}% ${Math.floor(n/3)*100}%`
 // Any card without a miniature falls back to an illuminated initial in its hero's colour.
 function miniature(id){
   id=baseId(id)
+  if(id==='laugh')return '<span aria-hidden="true" class="art drawing"><span class="tell-art" style="background-position:100% 100%"></span></span>'
   if(id==='knife')return '<span aria-hidden="true" class="art drawing"><span class="wayside" style="background-position:100% 0"></span></span>'
   const n=marginalia.indexOf(id)
   if(n>=0)return `<span aria-hidden="true" class="art drawing"><span class="margin-art" style="${cell(n)}"></span></span>`
@@ -721,7 +767,7 @@ function generate(){
      for(const n of nodes)n.enemy=bag.pop()
    }
  }
- map[map.length-1][0].enemy=a.boss
+ map[map.length-1][0].enemy=a.bosses[Math.floor(Math.random()*a.bosses.length)]
  // Events never repeat within a run.
  let tales=shuffle(Object.keys(events).filter(id=>!seen.includes(id)))
  for(const n of map.flat().filter(n=>n.type==='event')){
@@ -756,6 +802,7 @@ function chart(){
  main.innerHTML=bar()+`<section class="atlas"><div class="map act${act}"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${links}</svg>`+
  points.map(n=>`<button class="pin ${n.type} ${open.includes(n)?'open':trail.includes(n)?'done':''}" style="left:${n.x}%;top:${n.y}%" ${open.includes(n)?'':'disabled'} data-action="visit" data-index="${n.c}" title="${placeName(n)}" aria-label="${placeName(n)}, day ${n.r+1}${trail.includes(n)?', visited':''}">${landmark(n.type,n.enemy)}</button>`).join('')+
  `</div><aside><small>Act ${a.numeral} · Day ${trail.length+1} of ${road.length}${asc?' · Ascension '+asc:''}</small><h2>${a.name}</h2><p>Travel upward. Choose a gold-rimmed stop.</p>`+
+ `<div class="bossahead">${landmark('boss',bossOf())}<span><small>Waiting at the end of the road</small><b>${beasts[bossOf()][0]}</b><br>${(beasts[bossOf()][4]||{}).hint||''}</span></div>`+
  open.slice().sort((a,b)=>a.x-b.x).map(n=>`<button class="route" data-action="visit" data-index="${n.c}">${landmark(n.type,n.enemy)}<span><b>${sites[n.type][1]} · ${['Left','Center','Right'][n.type==='boss'?1:n.c]}</b><br>${n.enemy?placeName(n)+' · '+sites[n.type][2]:sites[n.type][2]}</span></button>`).join('')+
  '<div class="legend">'+Object.keys(sites).map(type=>`<span>${landmark(type)}${sites[type][1]}</span>`).join('')+'</div><button class="action" data-action="bestiary">Bestiary</button></aside></section>'
  window.scrollTo(0,0)
@@ -809,7 +856,7 @@ function claim(id){
  gainRelic(id)
  if(node.pending!=='vault'){node.claimed=true;save('reward')}
  if(node.pending==='elite')draft('Elite defeated','elite')
- else if(node.pending==='boss')draft('The queen’s hoard','boss')
+ else if(node.pending==='boss')draft((beasts[node.enemy]?beasts[node.enemy][0]:'The guardian')+'’s hoard','boss')
  else chart()
 }
 // Drafts weight rarity by where the reward comes from. Bosses always offer rares.
@@ -835,10 +882,11 @@ function take(i){
  chart()
 }
 function nextAct(){
+ const fallen=beasts[node&&node.enemy]?beasts[node.enemy][0]:'The guardian of the King’s Road'
  phase='act';act=2
  const mended=asc>=9?0:Math.ceil((maxHP-hp)/2)
  hp+=mended;road=generate();trail=[];node=null;save('map')
- main.innerHTML=bar()+scene('victory')+`<small>Act II</small><h1>${acts[1].name}</h1><p>Redwing’s eyrie is empty and the Crown Eater’s road lies open. The beasts ahead are older and meaner.${mended?` You rest at the road’s edge and recover ${mended} HP.`:''}</p><button class="action" data-action="onward">Take the road</button>`
+ main.innerHTML=bar()+scene('victory')+`<small>Act II</small><h1>${acts[1].name}</h1><p>${fallen} has fallen and the Crown Road lies open. ${beasts[bossOf()][0]} waits at its end, and the beasts on the way are older and meaner.${mended?` You rest at the road’s edge and recover ${mended} HP.`:''}</p><button class="action" data-action="onward">Take the road</button>`
 }
 
 // Merchant
