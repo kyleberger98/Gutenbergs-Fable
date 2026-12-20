@@ -15,6 +15,17 @@ Choose a gold-rimmed stop at the bottom and travel upward. Each row has three la
 
 The card book on the title and hero screens lists every card by hero and strategy with its strategy relics, the shared Bestiary cards, the keywords, all relics and the ascension levels.
 
+## Fights with more than one enemy
+
+The Guard Post on the King’s Road puts a Pavise Guard and a Yew Archer in one duel. Single-enemy fights work exactly as before: tap a card and it plays.
+
+- **Targeting.** Each enemy is a button. Tap one, or Tab to it and press Enter, to aim at it. The arrow keys move the target between living enemies. Switching costs nothing. When the target falls, the next living enemy is selected. Self cards ignore the target.
+- **Protect.** While the guard’s pavise is raised, single-target attacks aimed at his allies strike him instead. He lowers it to bash and raises it again on alternate turns. A guard with no living ally gains 6 armor when he raises it.
+- **Pierce** attacks (Sun Lance, Arcane Bolt, Deadly Aim, Quarrel) ignore armor and a raised pavise. **Cleave** attacks (Meteor, Caltrops, Tusk Rush) hit every enemy.
+- **Enemy phase.** Enemies act left to right, numbered on their intent seals. Burn ticks on each enemy just before it acts, and an enemy burned to 0 skips its action. Your block covers the whole enemy phase. Burn, frost, Mark and armor belong to each enemy. The line under the arena shows the total incoming damage after frost and your block.
+- **When the target falls mid-card.** Remaining hits of a repeated attack (Flurry of Blows, Death Blossom) move to the next living enemy. A second play from Echo or the Mirror of Echoes resolves against the next living enemy. A Thrown Knife is an ordinary card: it hits whoever is targeted when it is played. Effects that aren’t attacks (Cutpurse, Thousand Cuts, Bleeding Heart, Sleight of Hand on a non-attack) hit the current target. Start-of-turn and start-of-fight effects (Permafrost, Hunter’s Eye, Winter Crown, Hunter’s Horn, Pilgrim’s Lamp) apply to every enemy.
+- Gold and the card draft are awarded once, after the last enemy falls.
+
 ## Hero strategies
 
 Every hero starts with Strikes and Guards and drafts their own cards, plus six shared Bestiary cards (Quarrel, Tusk Rush, Pike Guard, Shell Keep, Tithe and Red Dive) that any hero can take. Each hero has three strategies. Every strategy has its own mechanic, a payoff card that scales with it and two relics that push it further. Some cards link two strategies.
@@ -39,7 +50,7 @@ The card and relic illustrations use row-major CSS sprite sheets. The original c
 
 ## Card art
 
-Use one legible action per miniature. Keep the flat profile, sparse brown pen lines and muted pigment of the manuscript drawings. Reserve lettering, energy costs and effects for HTML. Check grips, limbs, figure silhouettes and sheet edges at phone size before committing a new card. Run `python build.py` from this directory to export the standalone game one directory up.
+Use one legible action per miniature. Keep the flat profile, sparse brown pen lines and muted pigment of the manuscript drawings. Reserve lettering, energy costs and effects for HTML. Check grips, limbs, figure silhouettes and sheet edges at phone size before committing a new card. Run `python build.py` from this directory to export the standalone game one directory up. It also embeds the expansion images the game uses (the Guard Post fighters and combat.webp icons).
 
 The 36 strategy cards use six sheets, assets/strategies1.webp to strategies6.webp, each 1536 × 1024 with a 3 × 2 grid read left to right, the same layout as marginalia.webp. The `plates` array in game.js lists which card sits in each cell. Replace a sheet with a new painting in the same layout to restyle its six cards without touching the code.
 
