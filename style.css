@@ -242,3 +242,19 @@ button.unit.foe:focus-visible{outline:3px dashed #254c72;outline-offset:3px}
  .combat-icon{width:18px;height:18px}
  .unit.foe .aim{font-size:11px}
 }
+/* The Quiet Crypt and the Gutter Court (crypt-court.webp: map, battle and relic columns) */
+.crypt-map,.crypt-art,.herald,.crypt-relic{background-image:url(assets/expansion/crypt-court.webp);background-repeat:no-repeat;background-size:300% 200%}
+.landmark.crypt-map{background-color:#ffebbc;background-origin:content-box;background-clip:content-box}
+.beast .crypt-map{width:27%;max-width:100px;aspect-ratio:1;flex:none;border-radius:50%;border:2px solid #754422}
+.sheet3.crypt-relic{background-size:300% 200%}
+.unit.foe .crypt-art{display:block;width:min(100%,clamp(120px,22vh,240px));aspect-ratio:1;margin:10px auto;mix-blend-mode:multiply;-webkit-mask-image:radial-gradient(circle,#000 52%,transparent 71%);mask-image:radial-gradient(circle,#000 52%,transparent 71%)}
+.unit.skull{font-weight:bold}
+.unit.foe .herald{position:absolute;left:-6px;top:34px;width:42%;aspect-ratio:1;background-position:50% 100%;border:2px solid #a67b43;border-radius:50%;background-color:#f7e6be;z-index:1;box-shadow:0 2px 6px #0004}
+.unit.foe.small img{height:clamp(70px,13vh,140px)}
+.combat-icon.raise{background-position:0 100%}.combat-icon.summon{background-position:50% 100%}
+.foes{position:relative}
+@media(max-width:720px){
+ .unit.foe .crypt-art{width:min(100%,clamp(80px,14vh,130px))}
+ .unit.foe.small img{height:clamp(52px,9vh,80px)}
+ .unit.foe .herald{top:26px;width:46%}
+}

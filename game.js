@@ -43,13 +43,23 @@ beasts.griffin2[1]=78;beasts.griffin2[2]=[['Talons',17,'claw'],['Ascend',0,'rise
 // The Guard Post: a Pavise Guard who shields a Yew Archer on alternate turns.
 beasts.pavise=['Pavise Guard',30,[['Shield bash',9,'bash'],['Raise pavise',0,'protect']],'While his pavise is raised, attacks on his allies strike him instead. He lowers it to bash, then raises it again.',{art:'expansion/pavise-guard',guard:1}]
 beasts.archer=['Yew Archer',22,[['Nock',0,'reload'],['Loose',15,'boltShot'],['Pin',7,'boltShot']],'Looses a heavy arrow on its second turn. Time your shot for when the pavise is down.',{art:'expansion/yew-archer'}]
+// The Quiet Crypt: a Bone Cantor who can raise its Risen Levy once.
+// Numbers were raised from the brief's proposal after simulated play (see the README).
+beasts.levy=['Risen Levy',20,[['Spear thrust',8,'thrust']],'Strikes every turn. When it falls, the Cantor tries to raise it once.',{art:'expansion/risen-levy',corpse:1}]
+beasts.cantor=['Bone Cantor',36,[['Chant',7,'lightning'],['Toll',10,'stone']],'Alternates a chant and a toll. After the Levy falls it spends a turn on Raise Dead, unless you silence it first.',{art:'expansion/bone-cantor',raiser:1}]
+// The Gutter Court: a Rat King who calls up to two more rats. The rats flee when the King falls.
+beasts.rat=['Gutter Rat',10,[['Bite',4,'claw']],'Bites every turn. Flees when the King falls.',{art:'expansion/rat',vanish:1,small:1}]
+beasts.ratking=['The Rat King',64,[['Call the Court',0,'summon'],['Sceptre',13,'axe'],['Bite',9,'claw']],'Calls a rat to court, strikes with his sceptre, then bites. With two rats at his side or both calls spent he swipes for 7 instead.',{art:'expansion/rat-king',king:1,swipe:7}]
 // Groups put more than one beast in a fight. Members act left to right.
+// map: position of the group's illustration in crypt-court.webp, shown on the map, in routes and in the bestiary.
 const groups={
- guardpost:{name:'Guard Post',members:['pavise','archer'],tip:'The guard’s pavise is raised. Break the guard, or wait for it to drop and shoot the archer.'}
+ guardpost:{name:'Guard Post',members:['pavise','archer'],tip:'The guard’s pavise is raised. Break the guard, or wait for it to drop and shoot the archer.'},
+ crypt:{name:'The Quiet Crypt',members:['levy','cantor'],map:'0% 0%',relic:'bell',tip:'Rush the Cantor, or drop the Levy to buy a turn. If the Levy falls, the Cantor will try to raise it.'},
+ court:{name:'The Gutter Court',members:['rat','ratking'],map:'0% 100%',relic:'key',tip:'The King calls his court. Cut down the rats or go straight for the crown: when he falls, they flee.'}
 }
 const acts=[
- {name:'The King’s Road',numeral:'I',battle:['wolf','hare','boar','goose','guardpost'],elite:['axeman','snail','bishop'],boss:'redwing'},
- {name:'The Crown Road',numeral:'II',battle:['wolf2','hare2','boar2','goose2'],elite:['axeman2','snail2','bishop2','griffin2'],boss:'dragon'}
+ {name:'The King’s Road',numeral:'I',battle:['wolf','hare','boar','goose','guardpost'],elite:['axeman','snail','bishop','crypt'],boss:'redwing'},
+ {name:'The Crown Road',numeral:'II',battle:['wolf2','hare2','boar2','goose2'],elite:['axeman2','snail2','bishop2','griffin2','court'],boss:'dragon'}
 ]
 const enemies=Object.keys(beasts)
 const artOf=id=>groups[id]?artOf(groups[id].members[0]):(beasts[id][4]||{}).art||id
@@ -57,16 +67,37 @@ const artOf=id=>groups[id]?artOf(groups[id].members[0]):(beasts[id][4]||{}).art|
 // Each enemy keeps its own HP, burn, frost, Mark and armor. Block belongs to the player.
 let foes=[],T=null,fallen=null
 const alive=()=>foes.filter(e=>e.hp>0)
-const intentOf=e=>e.hits[(turn-1)%e.hits.length]
+// Intents are chosen at the start of each player turn and locked until the enemy acts.
+const intentOf=e=>e.intent||e.hits[(turn-1)%e.hits.length]
 const swingOf=e=>{const n=intentOf(e)[1];return n?Math.max(0,n-e.frost):0}
 // A raised pavise turns single-target attacks on the guard's allies onto the guard.
 const guardFor=e=>foes.find(g=>g!==e&&g.hp>0&&g.raised)
 function retarget(){if(!T||T.hp<=0)T=alive()[0]||T;return T}
+// Per-fight state for group encounters: the Cantor's single raise and the Passing Bell.
+let raise='none',bellRung=false,uidNext=0,scaling={}
+const liveRats=()=>alive().filter(e=>e.o.vanish).length
+function chooseIntent(e){
+  if(e.o.raiser&&raise==='pending'){raise='due';return ['Raise Dead',0,'raise']}
+  const next=e.hits[(turn-1)%e.hits.length]
+  // Capped calls become a swipe when the intent is chosen, so the shown intent never changes mid-turn.
+  if(e.o.king&&next[2]==='summon'&&(e.called>=2||liveRats()>=2))return e.swipe
+  return next
+}
+// An enemy fell to damage (not flight). Rings the Passing Bell, starts or cancels the raise, scatters the court.
+function onFall(e){
+  if(has('bell')&&!bellRung){bellRung=true;block+=5;fallNote=' The Passing Bell rings: +5 block.'}
+  if(e.o.corpse&&raise==='none'&&foes.some(f=>f.o.raiser&&f.hp>0))raise='pending'
+  if(e.o.raiser&&(raise==='pending'||raise==='due'))raise='used'
+  if(e.o.king)for(const r of alive().filter(f=>f.o.vanish)){r.hp=0;r.fled=true}
+}
+let fallNote=''
+function damageFoe(e,n){const was=e.hp;e.hp-=n;if(was>0&&e.hp<=0)onFall(e)}
 function bestiary(){
- show('<h2>Bestiary</h2>'+acts.map(a=>'<h3>Act '+a.numeral+': '+a.name+'</h3>'+[...a.battle,...a.elite,a.boss].flatMap(id=>groups[id]?groups[id].members:[id]).map(id=>{
-   const [name,,,tip,o={}]=beasts[id]
-   const rank=a.boss===id?'Boss':a.elite.includes(id)?'Elite':a.battle.includes(id)?'Duel':'Duel, Guard Post'
-   return `<div class="relic beast ${o.elder?'elder':''}"><img src="assets/${artOf(id)}.webp" alt=""><div><b>${name}</b> · ${rank}<br>${tip}</div></div>`
+ const row=(id,rank)=>{const [name,,,tip,o={}]=beasts[id];return `<div class="relic beast ${o.elder?'elder':''}"><img src="assets/${artOf(id)}.webp" alt=""><div><b>${name}</b> · ${rank}<br>${tip}</div></div>`}
+ show('<h2>Bestiary</h2>'+acts.map(a=>'<h3>Act '+a.numeral+': '+a.name+'</h3>'+[...a.battle,...a.elite,a.boss].map(id=>{
+   const rank=a.boss===id?'Boss':a.elite.includes(id)?'Elite':'Duel',g=groups[id]
+   if(!g)return row(id,rank)
+   return (g.map?`<div class="relic beast"><span class="art crypt-map" style="background-position:${g.map}" aria-hidden="true"></span><div><b>${g.name}</b> · ${rank}<br>${g.tip}</div></div>`:'')+g.members.map(m=>row(m,rank+', '+g.name)).join('')
  }).join('')).join(''))
 }
 // Each card: name, energy, kind, owner (hero index, -1 for shared), strategy, rarity (b basic, c common,
@@ -167,7 +198,7 @@ function show(html){
   modal.showModal()
   modal.scrollTop=0
 }
-document.querySelector('#help').onclick=()=>show('<h2>How to play</h2><p>Choose a hero and follow the gold-rimmed stops up the map to defeat Redwing, then take the Crown Road to the Crown Eater. Tap a card to play it. The red tab shows its energy cost. You get 3 energy each turn.</p><p>Check the enemy’s next attack. Block absorbs damage for one turn. Burn hurts the enemy before it attacks, then drops by 1.</p><p>End your turn to discard your hand and draw five more. The discard pile reshuffles when needed. Win a duel for gold and a card. Elites also grant relics. Visit abbeys to heal, erase a card or illuminate one. Vaults offer relics and scribes offer free cards. Merchants sell cards, relics and erasures for gold, and wayside stops hold small stories with choices. Your run saves after every stop, so you can close the page and continue later.</p><p>When more than one enemy appears, tap an enemy, or Tab to it and press Enter, to aim your attacks. Arrow keys switch targets. A raised pavise sends attacks on the guard’s allies to the guard; Pierce gets past it and Cleave hits every enemy.</p><p>Each hero drafts only their own cards, built around three strategies. Mix them: the strongest decks join two together.</p>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'.</b> '+v+'</p>').join(''))
+document.querySelector('#help').onclick=()=>show('<h2>How to play</h2><p>Choose a hero and follow the gold-rimmed stops up the map to defeat Redwing, then take the Crown Road to the Crown Eater. Tap a card to play it. The red tab shows its energy cost. You get 3 energy each turn.</p><p>Check the enemy’s next attack. Block absorbs damage for one turn. Burn hurts the enemy before it attacks, then drops by 1.</p><p>End your turn to discard your hand and draw five more. The discard pile reshuffles when needed. Win a duel for gold and a card. Elites also grant relics. Visit abbeys to heal, erase a card or illuminate one. Vaults offer relics and scribes offer free cards. Merchants sell cards, relics and erasures for gold, and wayside stops hold small stories with choices. Your run saves after every stop, so you can close the page and continue later.</p><p>When more than one enemy appears, tap an enemy, or Tab to it and press Enter, to aim your attacks. Arrow keys switch targets. A raised pavise sends attacks on the guard’s allies to the guard; Pierce gets past it and Cleave hits every enemy. Each enemy shows its intent for the turn; a Bone Cantor spends a turn raising its fallen Levy unless you stop it, and the Rat King’s court flees when he falls.</p><p>Each hero drafts only their own cards, built around three strategies. Mix them: the strongest decks join two together.</p>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'.</b> '+v+'</p>').join(''))
 document.querySelector('#home').onclick=()=>{
   if(resolving)return
   if(!['title','menu','finished'].includes(phase)) show('<p>Abandon this run?</p><button data-action="abandon">Return to title</button> ')
@@ -195,19 +226,23 @@ function shuffle(items){
   }
   return a
 }
+// Builds one enemy at the fight's scaling. Summoned and raised enemies get fresh statuses.
+function makeFoe(id,start){
+  const [name,base,hits,,o={}]=beasts[id],{scale,bump,tough,many}=scaling
+  // Damage grows along the road. Fights with several enemies grow at half the rate, since every enemy adds it.
+  const lift=n=>n?n+Math.floor(scale/(many?4:2))+bump:0
+  const max=Math.round((base+scale*(many?3:4))*tough)
+  return {uid:'e'+(uidNext++),id,name,max,hp:max,o,hits:hits.map(([label,n,move])=>[label,lift(n),move]),
+    burn:start&&has(8)?5:0,frost:start&&has('crown')?5:0,mark:start&&has('horn')?3:0,armor:0,raised:!!o.guard,
+    called:0,swipe:o.king?['Swipe',lift(o.swipe),'claw']:null}
+}
 function fight(){
   phase='battle'
   block=0
   const members=groups[node.enemy]?groups[node.enemy].members:[node.enemy]
-  const scale=stage===2?0:node.r
-  const bump=[asc>=2?1:0,asc>=7?2:0,asc>=10?3:0][stage]
-  const tough=[1,asc>=1?1.15:1,asc>=3?1.15:1][stage]
-  foes=members.map((id,i)=>{
-    const [name,base,hits,,o={}]=beasts[id]
-    const max=Math.round((base+scale*(members.length>1?3:4))*tough)
-    return {uid:'e'+i,id,name,max,hp:max,o,hits:hits.map(([label,n,move])=>[label,n?n+Math.floor(scale/2)+bump:0,move]),
-      burn:has(8)?5:0,frost:has('crown')?5:0,mark:has('horn')?3:0,armor:0,raised:!!o.guard}
-  })
+  scaling={scale:stage===2?0:node.r,bump:[asc>=2?1:0,asc>=7?2:0,asc>=10?3:0][stage],tough:[1,asc>=1?1.15:1,asc>=3?1.15:1][stage],many:members.length>1}
+  uidNext=0;raise='none';bellRung=false;fallNote=''
+  foes=members.map(id=>makeFoe(id,true))
   T=foes[0];fallen=null;turn=0
   valor=has('lion')?2:0;lost=nextEnergy=0;echo=0;mirror=has('mirror')
   P={fortress:0,vow:0,shirt:0,bloodvow:0,everburn:0,font:0,permafrost:0,cuts:0,cutpurse:0,hunter:0}
@@ -221,6 +256,7 @@ function begin(){
   block+=(has(0)?2:0)+(turn===1&&has(3)?6:0)
   valor+=P.vow
   for(const e of alive()){if(P.permafrost)addFrost(P.permafrost,e);if(P.hunter)addMark(P.hunter,e)}
+  for(const e of alive()){e.fresh=false;e.intent=chooseIntent(e)}
   draw((turn===1&&has(4)?6:5)+P.shirt+(has('dice')?1:0))
   if(has('belt'))give('knife')
   if(P.shirt){lose(2*P.shirt);energy+=P.shirt;turnEnergy+=P.shirt}
@@ -230,7 +266,7 @@ function begin(){
 function pierce(raw){
   retarget()
   const stop=piercing?0:Math.min(raw,T.armor)
-  T.armor-=stop;absorbed+=stop;T.hp-=raw-stop
+  T.armor-=stop;absorbed+=stop;damageFoe(T,raw-stop)
   return raw-stop
 }
 // Repeated hits move on to the next living enemy if the target falls. Cleave hits each enemy in turn.
@@ -298,7 +334,7 @@ let resolving=false
 async function animateMove(move,damage,defense=0,healed=0,fire=0,enemy=false){
   const arena=main.querySelector('.arena')
   if(!arena || !arena.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return
-  const heroImg=arena.querySelector('.unit img'),foeImg=arena.querySelectorAll('.foe img')[fx.foe]||arena.querySelector('.foe img')
+  const heroImg=arena.querySelector('.unit img'),foeImg=arena.querySelector(`.foe[data-uid="${fx.uid}"] img, .foe[data-uid="${fx.uid}"] .crypt-art`)||arena.querySelector('.foe img')
   const from=enemy?foeImg:heroImg,to=enemy?heroImg:foeImg
   const box=arena.getBoundingClientRect(),dir=enemy?-1:1
   const point=el=>{
@@ -333,6 +369,8 @@ async function animateMove(move,damage,defense=0,healed=0,fire=0,enemy=false){
   const step=enemy&&!fx.swing?0:move==='dodge'?-.17:move==='burn'?0:(damage||enemy) ? .19 : .035
   if(step&&!['charge','gore','dive'].includes(move))run(from,[{transform:'none'},{transform:`translate(${delta*step}px,-4px)`,offset:.45},{transform:'none'}],380)
   switch(move){
+    case 'raise':mark('star',x,y,gilt,0,1.3);mark('cross',tx,ty,'#f3ead2',120,.9);break
+    case 'summon':mark('star',x,y,gilt,0,1.2);break
     case 'boltShot':case 'volley':
       shot('arrow',ink,enemy?180:0)
       if(move==='volley')mark('arrow',x,y+24,ink,65,.85,180,delta)
@@ -391,9 +429,9 @@ async function play(i){
   if(resolving||phase!=='battle'||!hand[i]||cd(hand[i]).c>energy) return
   const {c,struck,was,aim}=cast(i)
   const move=c.mv||(c.k==='atk'?'slash':c.k==='power'?'oath':'shield')
-  fx={foe:foes.indexOf(struck),swing:0}
+  fx={uid:struck.uid,swing:0}
   // The floating number shows what this enemy took; the log line gives the total across enemies.
-  await resolveMove(move,Math.max(0,was.hps[fx.foe]-Math.max(0,struck.hp)),Math.max(0,block-was.block),Math.max(0,hp-was.hp),Math.max(0,struck.burn-was.burn))
+  await resolveMove(move,Math.max(0,was.hps[foes.indexOf(struck)]-Math.max(0,struck.hp)),Math.max(0,block-was.block),Math.max(0,hp-was.hp),Math.max(0,struck.burn-was.burn))
   T=aim.hp>0?aim:T
   if(!alive().length) return win()
   retarget()
@@ -404,6 +442,7 @@ function cast(i){
   const id=hand[i],c=cd(id)
   retarget()
   // A raised pavise takes single-target attacks aimed at the guard's allies. Pierce and Cleave get past it.
+  fallNote=''
   const aim=T,guard=c.k==='atk'&&!c.pierce&&!c.cleave&&guardFor(T)
   if(guard)T=guard
   const struck=T
@@ -425,48 +464,58 @@ function cast(i){
   if(!c.ex&&!c.tok&&c.k!=='power')discard.push(id)
   const dealt=was.life-sumHP(),e=struck
   const delta=(n,label)=>n>0&&'+'+n+' '+label
-  log=c.n+(times>1?' (twice)':'')+(guard?' · the pavise takes it':'')+(c.cleave&&foes.length>1?' · every enemy':'')+' · '+[absorbed&&absorbed+' absorbed',dealt>0&&dealt+' damage',delta(block-was.block,'block'),delta(hp-was.hp,'HP'),hp<was.hp&&'−'+(was.hp-hp)+' HP',delta(e.burn-was.burn,'burn'),delta(e.frost-was.frost,'frost'),delta(e.mark-was.mark,'Mark'),delta(valor-was.valor,'Valor'),delta(energy-was.energy,'energy'),delta(hand.length-was.cards,hand.length-was.cards===1?'card':'cards'),c.k==='power'&&'Power active'].filter(Boolean).join(' · ')
+  log=c.n+(times>1?' (twice)':'')+(guard?' · the pavise takes it':'')+(c.cleave&&foes.length>1?' · every enemy':'')+' · '+[absorbed&&absorbed+' absorbed',dealt>0&&dealt+' damage',delta(block-was.block,'block'),delta(hp-was.hp,'HP'),hp<was.hp&&'−'+(was.hp-hp)+' HP',delta(e.burn-was.burn,'burn'),delta(e.frost-was.frost,'frost'),delta(e.mark-was.mark,'Mark'),delta(valor-was.valor,'Valor'),delta(energy-was.energy,'energy'),delta(hand.length-was.cards,hand.length-was.cards===1?'card':'cards'),c.k==='power'&&'Power active'].filter(Boolean).join(' · ')+fallNote+(raise==='pending'&&aim.o.corpse&&aim.hp<=0?' The Cantor begins a raising chant.':'')+(struck.o.king&&struck.hp<=0&&foes.some(f=>f.fled)?' The court scatters.':'')
   return {c,dealt,struck,was,aim}
 }
 // Which enemy an animation starts from or flies toward, and the acting enemy's swing.
-let fx={foe:0,swing:0}
+let fx={uid:'e0',swing:0}
 function attack(){return swingOf(retarget())}
 // Enemies act left to right. Burn ticks on each enemy just before it acts; a burned-out enemy skips its action.
 async function endTurn(){
   if(resolving||phase!=='battle')return
-  const before=sumHP(),aimed=retarget(),aimedHP=Math.max(0,aimed.hp);absorbed=0;sleight=0
+  const before=sumHP(),aimed=retarget(),aimedHP=Math.max(0,aimed.hp);absorbed=0;sleight=0;fallNote=''
   if(has('lodestone'))nextEnergy+=Math.min(2,energy)
   dropAll()
   const sly=before-sumHP()
-  if(sly>0){fx={foe:foes.indexOf(aimed),swing:0};await resolveMove('knife',aimedHP-Math.max(0,aimed.hp))}
+  if(sly>0){fx={uid:aimed.uid,swing:0};await resolveMove('knife',aimedHP-Math.max(0,aimed.hp))}
   if(!alive().length)return win()
   myTurn=false
   const notes=[]
-  for(const e of foes){
-    if(e.hp<=0)continue
-    const i=foes.indexOf(e),many=foes.length>1?e.name+': ':''
+  // Enemies summoned or raised during this phase are fresh: they wait until the next round to act.
+  for(const e of foes.slice()){
+    if(e.hp<=0||e.fresh)continue
+    const many=foes.length>1?e.name+': ':''
     const fire=e.burn?e.burn+(has(1)?2:0):0
-    if(fire){fx={foe:i,swing:0};await resolveMove('burn',fire)}
-    e.hp-=fire
+    if(fire){fx={uid:e.uid,swing:0};await resolveMove('burn',fire)}
+    damageFoe(e,fire)
     if(!P.everburn)e.burn=Math.max(0,e.burn-1)
-    if(e.hp<=0){notes.push(many+'burned down.');continue}
+    if(e.hp<=0){notes.push(many+'burned down.'+(e.o.king&&foes.some(f=>f.fled)?' The court scatters.':''));if(!alive().length)return win();continue}
     const [label,amount,move]=intentOf(e)
     const swing=swingOf(e),loss=Math.max(0,swing-block)
     block=Math.max(0,block-swing)
     const drain=move==='drain'?Math.min(loss,e.o.drain||4,e.max-e.hp):0
     e.armor=move==='fortify'?(e.o.armor||8):move==='protect'&&!foes.some(f=>f!==e&&f.hp>0)?6:0
     if(e.o.guard)e.raised=move==='protect'
-    fx={foe:i,swing}
+    let extra=''
+    if(move==='raise'){
+      const body=foes.find(f=>f.o.corpse&&f.hp<=0)
+      if(body&&raise==='due'){const risen=makeFoe(body.id,false);risen.hp=9;risen.fresh=true;foes[foes.indexOf(body)]=risen;extra=' The Levy rises at 9 HP.'}
+      raise='used'
+    }
+    if(move==='summon'){
+      if(e.called<2&&liveRats()<2){const rat=makeFoe('rat',false);rat.fresh=true;foes.splice(foes.indexOf(e),0,rat);e.called++;extra=' A rat answers the call.'}
+    }
+    fx={uid:e.uid,swing}
     await resolveMove(move,loss,e.armor,drain,0,true)
     e.hp+=drain
     hurt(loss)
     if(amount)e.frost=Math.max(0,e.frost-1)
     if(hp<=0)return finish(false)
-    notes.push(many+(fire?'burn dealt '+fire+'. ':'')+(!amount?label+'.'+(foes.length>1?'':' '+beasts[e.id][3]):loss?'you lost '+loss+' health.':'you blocked the attack.')+(drain?' '+e.name+' healed '+drain+'.':''))
+    notes.push(many+(fire?'burn dealt '+fire+'. ':'')+(!amount?label+'.'+(foes.length>1?'':' '+beasts[e.id][3]):loss?'you lost '+loss+' health.':'you blocked the attack.')+(drain?' '+e.name+' healed '+drain+'.':'')+extra)
     if(!alive().length)return win()
   }
   if(!alive().length)return win()
-  log=(sly>0?'Discards dealt '+sly+'. ':'')+notes.map(n=>n[0].toUpperCase()+n.slice(1)).join(' ')
+  log=(sly>0?'Discards dealt '+sly+'. ':'')+notes.map(n=>n[0].toUpperCase()+n.slice(1)).join(' ')+fallNote
   retarget()
   begin()
 }
@@ -486,15 +535,24 @@ function unit(name,asset,value,max,status,notes=[]){
 const icon=(name,label)=>`<span class="kw"><span class="combat-icon ${name}" aria-hidden="true"></span>${label}</span>`
 // With one enemy the card simply plays. With several, each enemy is a button that sets the target.
 function foeUnit(e,i){
-  const pic=artOf(e.id),many=alive().length>1,[label,n]=intentOf(e),guard=guardFor(e)
-  const seal=(foes.length>1?(i+1)+' · ':'')+label+(n?' · '+swingOf(e):'')
+  if(e.fled||e.hp<=0&&e.o.vanish)return ''
+  // A fallen Levy leaves its skull in place. It is not a target.
+  if(e.hp<=0&&e.o.corpse){
+    const rising=raise==='pending'||raise==='due'
+    return `<div class="unit foe skull" data-uid="${e.uid}" aria-label="Fallen Levy${rising?', may rise':''}"><div class="seal">${rising?icon('raise','May rise'):'Fallen'}</div><span class="crypt-art" style="background-position:50% 0%" aria-hidden="true"></span>Fallen Levy<span class="notes">${rising?'Returns at 9 HP if the Cantor completes Raise Dead':'&nbsp;'}</span></div>`
+  }
+  const pic=artOf(e.id),many=alive().length>1,[label,n,move]=intentOf(e),guard=guardFor(e)
+  const order=alive().indexOf(e)+1
+  const what=move==='raise'?icon('raise','Raise Dead'):move==='summon'?icon('summon','Call the Court'):label
+  const seal=(foes.length>1&&e.hp>0?order+' · ':'')+what+(n?' · '+swingOf(e):'')
+  const herald=move==='summon'&&e.hp>0?`<span class="herald" aria-hidden="true"></span>`:''
   const notes=[e.armor&&e.armor+' armor',e.burn&&e.burn+' burn',e.frost&&e.frost+' frost',e.mark&&e.mark+' Mark',guard&&icon('protect','Protected'),e.raised&&foes.some(f=>f!==e&&f.hp>0)&&icon('protect','Pavise up')]
-  const body=`<div class="seal">${seal}</div><img src="assets/${pic}.webp" alt="">${e.name} · ${Math.max(0,e.hp)}/${e.max}<meter min="0" max="${e.max}" value="${Math.max(0,e.hp)}"></meter><span class="notes">${notes.filter(Boolean).join(' · ')||'&nbsp;'}</span>`
-  const cls=`unit foe stage${stage} ${['wolf','dragon'].includes(pic)?'wide':''} ${e.o.elder?'elder':''} ${e.hp<=0?'fallen':''}`
-  if(foes.length<2)return `<div class="${cls}">${body}</div>`
-  if(e.hp<=0)return `<div class="${cls}" aria-label="${e.name}, defeated">${body}</div>`
+  const body=`<div class="seal">${seal}</div>${herald}<img src="assets/${pic}.webp" alt="">${e.name} · ${Math.max(0,e.hp)}/${e.max}<meter min="0" max="${e.max}" value="${Math.max(0,e.hp)}"></meter><span class="notes">${notes.filter(Boolean).join(' · ')||'&nbsp;'}</span>`
+  const cls=`unit foe stage${stage} ${['wolf','dragon'].includes(pic)?'wide':''} ${e.o.elder?'elder':''} ${e.o.small?'small':''} ${e.hp<=0?'fallen':''}`
+  if(foes.length<2)return `<div class="${cls}" data-uid="${e.uid}">${body}</div>`
+  if(e.hp<=0)return `<div class="${cls}" data-uid="${e.uid}" aria-label="${e.name}, defeated">${body}</div>`
   const aimed=e===T
-  return `<button class="${cls} ${aimed?'aimed':''}" data-action="target" data-index="${i}" aria-pressed="${aimed}" aria-label="Target ${e.name}">${aimed&&many?`<span class="aim">${icon('target','Target')}</span>`:''}${body}</button>`
+  return `<button class="${cls} ${aimed?'aimed':''}" data-uid="${e.uid}" data-action="target" data-index="${i}" aria-pressed="${aimed}" aria-label="Target ${e.name}">${aimed&&many?`<span class="aim">${icon('target','Target')}</span>`:''}${body}</button>`
 }
 function aimAt(i){
   const e=foes[i]
@@ -507,8 +565,11 @@ function render(){
   const mine=[valor&&valor+' Valor',(echo||mirror)&&'Echo ×'+(echo+(mirror?1:0)),nextEnergy&&'+'+nextEnergy+' energy next turn',...Object.keys(powers).filter(k=>P[k]).map(k=>powers[k])]
   retarget()
   const team=foes.length>1
-  const incoming=alive().reduce((a,e)=>a+swingOf(e),0),through=Math.max(0,incoming-block)
-  const forecast=team?`<div class="forecast">Enemies will deal ${incoming}${block?` · your block stops ${Math.min(block,incoming)}`:''} · you take ${through}</div>`:''
+  // Projected damage: an enemy whose burn will finish it before it acts deals nothing.
+  const burnsOut=e=>e.burn&&e.burn+(has(1)?2:0)>=e.hp
+  const incoming=alive().reduce((a,e)=>a+(burnsOut(e)?0:swingOf(e)),0),through=Math.max(0,incoming-block)
+  const doomed=alive().filter(burnsOut).map(e=>e.name)
+  const forecast=team?`<div class="forecast">Enemies will deal ${incoming}${block&&incoming?` · your block stops ${Math.min(block,incoming)}`:''} · you take ${through}${doomed.length?` · burn will finish ${doomed.join(' and ')}`:''}</div>`:''
   main.innerHTML=`${bar()}
   <section class="arena paper row ${team?'team':''}">${unit(hero[0],hero[0].toLowerCase(),hp,maxHP,block+' block',mine)}<div class="foes">${foes.map(foeUnit).join('')}</div></section>
   ${forecast}<div class="row"><strong>${energy}/${turnEnergy} energy</strong><span>Turn ${turn} · Draw ${pile.length} · Discard ${discard.length}</span><button class="action" data-action="end">End turn</button></div>
@@ -566,7 +627,10 @@ const relics=[
  ['Smoke Pouch','Whenever you discard a card without playing it, gain 2 block.',2,'shadow','pouch'],
  ['Loaded Dice','Draw 1 extra card at the start of each turn.',2,'shadow','dice'],
  ['Hunter’s Horn','Start each fight with 3 Mark on the enemy.',2,'mark','horn'],
- ['Barbed Arrowhead','Whenever you apply Mark, apply 1 more.',2,'mark','barb']
+ ['Barbed Arrowhead','Whenever you apply Mark, apply 1 more.',2,'mark','barb'],
+ // Encounter relics: offered only after their elite fight. Art in crypt-court.webp.
+ ['Passing Bell','The first time an enemy falls in each fight, gain 5 block.',-1,'','bell',{art:'100% 0%',from:'The Quiet Crypt'}],
+ ['Crown Key','The first purchase from each merchant costs 15 less gold.',-1,'','key',{art:'100% 100%',from:'The Gutter Court'}]
 ]
 const R=Object.fromEntries(relics.map((r,i)=>[r[4],i]).filter(([k])=>k))
 const sites={
@@ -581,6 +645,7 @@ const sites={
 }
 function placeName(n){return n.enemy?(groups[n.enemy]?groups[n.enemy].name:beasts[n.enemy][0]):sites[n.type][1]}
 function landmark(type,id){
+ if(id&&groups[id]&&groups[id].map)return `<span class="landmark crypt-map" aria-hidden="true" style="background-position:${groups[id].map}"></span>`
  const pic=id&&artOf(id),o=id&&!groups[id]&&beasts[id][4]||{}
  if(id&&!['wolf','axeman','dragon'].includes(pic))
    return `<span class="portraitPin ${type} ${o.elder?'elder':''}" aria-hidden="true"><img src="assets/${pic}.webp" alt=""></span>`
@@ -625,12 +690,13 @@ function miniature(id){
 }
 // Three 3x3 sheets, in the same order as the relics table.
 function relicIcon(n){
+  if(relics[n][5])return `<span aria-hidden="true" class="art sheet3 crypt-relic" style="background-position:${relics[n][5].art}"></span>`
   const sheet=Math.floor(n/9),slot=n%9
   return `<span aria-hidden="true" class="art sheet3 relics${sheet}" style="background-position:${slot%3*50}% ${Math.floor(slot/3)*50}%"></span>`
 }
 function relicTile(id,note=''){
   const r=relics[id],way=r[3]&&heroes[r[2]][7].find(s=>s[0]===r[3])[1]
-  return `<div class="relic">${relicIcon(id)}<div><b>${r[0]}</b>${way?` <i class="way">${heroes[r[2]][0]} · ${way}</i>`:''}<br>${r[1]}${note}</div></div>`
+  return `<div class="relic">${relicIcon(id)}<div><b>${r[0]}</b>${way?` <i class="way">${heroes[r[2]][0]} · ${way}</i>`:''}${r[5]?` <i class="way">${r[5].from}</i>`:''}<br>${r[1]}${note}</div></div>`
 }
 function bar(){
  return `<div class="row nav"><strong>${hero[0]} · ${hp}/${maxHP} HP · ${gold} gold</strong><button data-action="deck">Deck (${deck.length})</button><button data-action="relics">Relics (${owned.length})</button></div>`
@@ -731,6 +797,9 @@ function treasure(kind,title=''){
  phase='treasure';node.pending=kind
  const mine=[3,4,5,6,7,8,...relics.map((r,i)=>r[2]===heroIndex&&r[4]?i:-1).filter(i=>i>=0)].filter(id=>!has(id))
  choices=shuffle(mine).slice(0,kind==='elite'?2:3)
+ // An encounter's own relic joins the usual elite choices while you don't own it.
+ const own=kind==='elite'&&groups[node.enemy]&&groups[node.enemy].relic
+ if(own&&!has(own))choices.push(R[own])
  if(!choices.length)return kind==='vault'?chart():draft(title,kind==='boss'?'boss':'elite')
  main.innerHTML=bar()+scene('vault')+(title?`<small>${title}</small>`:'')+'<h1>Choose a relic</h1><p>Its blessing lasts for this run.</p><div class="treasures">'+choices.map(id=>`<button class="paper" data-action="claim" data-index="${id}">${relicTile(id)}</button>`).join('')+'</div>'
 }
@@ -782,30 +851,35 @@ function stock(){
  return {cards:uniq.map((id,i)=>({id,cost:Math.round(price({c:48,u:72,r:130}[cards[id].r])*(i===sale?.5:1)),sale:i===sale})),
    relics:relicOptions.map(id=>({id,cost:price(relics[id][4]?165:145)})),erased:false}
 }
+const keyOff=()=>has('key')&&node.stock&&!node.stock.keyUsed?15:0
+const charge=cost=>Math.max(0,cost-keyOff())
+const eraseCost=()=>charge(Math.round(removeCost*(asc>=8?1.2:1)))
 function shop(){
  phase='shop'
  if(!node.stock){node.stock=stock();save('node')}
- const s=node.stock,erase=Math.round(removeCost*(asc>=8?1.2:1))
- const tagFor=(cost,sold,sale)=>`<span class="price ${sold?'sold':''}">${sold?'Sold':cost+' gold'+(sale?' · sale':'')}</span>`
+ const s=node.stock,erase=eraseCost()
+ const tagFor=(cost,sold,sale)=>`<span class="price ${sold?'sold':''}">${sold?'Sold':charge(cost)+' gold'+(sale?' · sale':'')+(keyOff()?' · Crown Key':'')}</span>`
  main.innerHTML=bar()+scene('vault')+'<h1>The Merchant’s Cart</h1><p>A pedlar spreads his wares on a cloth by the road.</p><h3>Cards</h3><div class="hand">'+
-  s.cards.map((it,i)=>card(it.id,i,'buy',tagFor(it.cost,it.sold,it.sale)).replace('data-action="buy"',`data-action="buy" ${it.sold||gold<it.cost?'disabled':''}`)).join('')+
-  '</div><h3>Relics</h3><div class="treasures">'+s.relics.map((it,i)=>`<button class="paper" data-action="buyrelic" data-index="${i}" ${it.sold||gold<it.cost?'disabled':''}>${relicTile(it.id,'<br>'+tagFor(it.cost,it.sold))}</button>`).join('')+
-  `</div><h3>Services</h3><div class="choices"><button class="action" data-action="erasebuy" ${s.erased||gold<erase?'disabled':''}>${s.erased?'Erasure used':'Erase a card · '+erase+' gold'}</button><button class="action" data-action="leave">Leave the cart</button></div>`
+  s.cards.map((it,i)=>card(it.id,i,'buy',tagFor(it.cost,it.sold,it.sale)).replace('data-action="buy"',`data-action="buy" ${it.sold||gold<charge(it.cost)?'disabled':''}`)).join('')+
+  '</div><h3>Relics</h3><div class="treasures">'+s.relics.map((it,i)=>`<button class="paper" data-action="buyrelic" data-index="${i}" ${it.sold||gold<charge(it.cost)?'disabled':''}>${relicTile(it.id,'<br>'+tagFor(it.cost,it.sold))}</button>`).join('')+
+  `</div><h3>Services</h3><div class="choices"><button class="action" data-action="erasebuy" ${s.erased||gold<erase?'disabled':''}>${s.erased?'Erasure used':'Erase a card · '+erase+' gold'+(keyOff()?' · Crown Key':'')}</button><button class="action" data-action="leave">Leave the cart</button></div>`
 }
+// The Crown Key's discount is spent only once a sale goes through.
+function sold(cost){gold-=charge(cost);if(keyOff())node.stock.keyUsed=true}
 function buy(i){
  const it=node.stock&&node.stock.cards[i]
- if(phase!=='shop'||!it||it.sold||gold<it.cost)return
- gold-=it.cost;it.sold=true;deck.push(it.id);save('node');shop()
+ if(phase!=='shop'||!it||it.sold||gold<charge(it.cost))return
+ sold(it.cost);it.sold=true;deck.push(it.id);save('node');shop()
 }
 function buyRelic(i){
  const it=node.stock&&node.stock.relics[i]
- if(phase!=='shop'||!it||it.sold||gold<it.cost)return
- gold-=it.cost;it.sold=true;gainRelic(it.id);save('node');shop()
+ if(phase!=='shop'||!it||it.sold||gold<charge(it.cost))return
+ sold(it.cost);it.sold=true;gainRelic(it.id);save('node');shop()
 }
 function eraseBuy(){
- const cost=Math.round(removeCost*(asc>=8?1.2:1))
+ const full=Math.round(removeCost*(asc>=8?1.2:1)),cost=charge(full)
  if(phase!=='shop'||node.stock.erased||gold<cost)return
- pickCard('Erase one card',`The merchant scrapes it from the page for ${cost} gold.`,()=>true,i=>{deck.splice(i,1);gold-=cost;removeCost+=25;node.stock.erased=true;save('node');shop()},'Back',shop)
+ pickCard('Erase one card',`The merchant scrapes it from the page for ${cost} gold.`,()=>true,i=>{deck.splice(i,1);sold(full);removeCost+=25;node.stock.erased=true;save('node');shop()},'Back',shop)
 }
 
 // Wayside events. Each option: label, note, test, outcome. An outcome returns the closing text,
