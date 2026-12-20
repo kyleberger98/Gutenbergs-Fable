@@ -324,3 +324,26 @@ dialog .vignette.scrip{width:clamp(120px,24vh,200px)}
 .card.sealed .drawing{position:relative;display:block;filter:grayscale(.6)}
 .card.sealed .drawing::after{content:'';position:absolute;inset:0;background:linear-gradient(to top right,transparent calc(50% - 3px),#8f261d calc(50% - 3px),#8f261d calc(50% + 3px),transparent calc(50% + 3px)),linear-gradient(to top left,transparent calc(50% - 3px),#8f261d calc(50% - 3px),#8f261d calc(50% + 3px),transparent calc(50% + 3px))}
 .seal .seal-icon{width:20px;border-radius:50%;margin-right:4px;vertical-align:middle}
+/* The Printing House: alternate editions, margin notes and the press */
+.press-art{background:url(assets/expansion/press-cards.webp) no-repeat;background-size:300% 300%}
+.press-art.courier{display:block;width:clamp(70px,12vh,110px);aspect-ratio:1;flex:none;background-position:100% 0;border:3px double #a67b43;border-radius:50%;background-color:#f7e6be}
+.note-art{display:inline-block;flex:none;aspect-ratio:1;background:#f7e6be url(assets/expansion/press-notes.webp) no-repeat;background-size:300% 200%;border-radius:50%}
+.note-art.big{width:46px;border:2px solid #a67b43}
+.vignette.press{background-image:url(assets/expansion/press-scenes.webp);background-size:200% 200%}
+.landmark.press-pin{background:#ffebbc url(assets/expansion/locations.webp) no-repeat;background-size:300% 300%;background-position:0 100%;background-origin:content-box;background-clip:content-box}
+.card.alt b{color:#2c4675}
+.card .margin{display:flex;gap:5px;align-items:flex-start;margin-top:5px;padding-top:4px;border-top:1px dashed #b99a70;font-size:12px;line-height:1.25;text-align:left;color:#4a2a19}
+.card .margin .note-art{width:24px}
+.margin .note-name{font-weight:bold;color:#782d1e}
+.margin .note-state{display:block;font-size:11px;font-style:italic;color:#2f6b3a}
+.margin.used .note-art{filter:grayscale(1);opacity:.55}
+.margin.used .note-state{color:#8f261d}
+.relic .margin{display:flex;gap:6px;align-items:flex-start;margin-top:4px;font-size:13px}
+.relic .margin .note-art{width:22px}
+.compare{display:flex;justify-content:center;align-items:flex-start;gap:12px;margin:14px auto;flex-wrap:nowrap}
+.edition{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.edition small{color:#e5c99a;letter-spacing:.08em;text-transform:uppercase;font-size:11px}
+.compare .card.chosen{box-shadow:0 0 0 3px #ffc143,0 0 0 5px #85351a,0 6px 14px #0006}
+.press-confirm{display:flex;gap:14px;align-items:center;justify-content:center;max-width:36em;margin:14px auto;text-align:left}
+@media(max-width:720px){.compare{gap:5px}.compare .edition{width:32%}.compare .card{width:100%}.card .margin{font-size:10px}.card .margin .note-art{width:18px}}
+.choices.column .route.note-choice{display:flex;align-items:center;gap:12px}
