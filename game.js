@@ -389,10 +389,11 @@ async function resolveMove(...args){
 const sumHP=()=>foes.reduce((a,e)=>a+Math.max(0,e.hp),0)
 async function play(i){
   if(resolving||phase!=='battle'||!hand[i]||cd(hand[i]).c>energy) return
-  const {c,dealt,struck,was,aim}=cast(i)
+  const {c,struck,was,aim}=cast(i)
   const move=c.mv||(c.k==='atk'?'slash':c.k==='power'?'oath':'shield')
   fx={foe:foes.indexOf(struck),swing:0}
-  await resolveMove(move,Math.max(0,dealt),Math.max(0,block-was.block),Math.max(0,hp-was.hp),Math.max(0,struck.burn-was.burn))
+  // The floating number shows what this enemy took; the log line gives the total across enemies.
+  await resolveMove(move,Math.max(0,was.hps[fx.foe]-Math.max(0,struck.hp)),Math.max(0,block-was.block),Math.max(0,hp-was.hp),Math.max(0,struck.burn-was.burn))
   T=aim.hp>0?aim:T
   if(!alive().length) return win()
   retarget()
@@ -406,7 +407,7 @@ function cast(i){
   const aim=T,guard=c.k==='atk'&&!c.pierce&&!c.cleave&&guardFor(T)
   if(guard)T=guard
   const struck=T
-  const was={life:sumHP(),block,hp,burn:T.burn,frost:T.frost,mark:T.mark,valor,energy:energy-c.c,cards:hand.length-1}
+  const was={life:sumHP(),hps:foes.map(e=>Math.max(0,e.hp)),block,hp,burn:T.burn,frost:T.frost,mark:T.mark,valor,energy:energy-c.c,cards:hand.length-1}
   hand.splice(i,1);energy-=c.c;played++;absorbed=0
   if(c.k==='atk'&&++attacks===3&&has('spurs'))valor++
   sleight=has(2)&&played>2?4:0
@@ -433,11 +434,11 @@ function attack(){return swingOf(retarget())}
 // Enemies act left to right. Burn ticks on each enemy just before it acts; a burned-out enemy skips its action.
 async function endTurn(){
   if(resolving||phase!=='battle')return
-  const before=sumHP();absorbed=0;sleight=0
+  const before=sumHP(),aimed=retarget(),aimedHP=Math.max(0,aimed.hp);absorbed=0;sleight=0
   if(has('lodestone'))nextEnergy+=Math.min(2,energy)
   dropAll()
   const sly=before-sumHP()
-  if(sly>0){fx={foe:foes.indexOf(retarget()),swing:0};await resolveMove('knife',sly)}
+  if(sly>0){fx={foe:foes.indexOf(aimed),swing:0};await resolveMove('knife',aimedHP-Math.max(0,aimed.hp))}
   if(!alive().length)return win()
   myTurn=false
   const notes=[]
