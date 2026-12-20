@@ -190,3 +190,31 @@ main:has(.cover){min-height:100svh;display:grid;place-items:center;padding:30px}
 .collection h3{margin:18px 0 0;font-weight:normal;font-size:24px;color:#782d1e}
 .collection p{font-size:15px;margin:4px auto 6px}
 @media(max-width:800px){.drawing .initial{font-size:44px}.card .way{font-size:9px;letter-spacing:.06em}.unit .notes{font-size:12px}}
+/* Run depth: ascension, merchant, events, rarity, upgrades, second act */
+.grid>.pick{display:flex;flex-direction:column;gap:8px}
+.pick .hero{flex:1}
+.ascend{display:flex;align-items:center;justify-content:center;gap:10px;color:var(--gold);font-weight:bold}
+.ascend button{border:1px solid #967744;padding:4px 12px;color:var(--gold)}
+.ascend button:disabled{opacity:.35;cursor:default}
+.asctext{font-size:14px;color:#e5c99a;margin:0 auto 6px;max-width:280px}
+.choices{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:16px auto}
+.choices.column{flex-direction:column;max-width:460px}
+.choices.column .route{display:block}
+.choices .route:disabled{opacity:.45;cursor:default}
+main h3{font-weight:normal;font-size:26px;color:var(--gold);margin:22px 0 4px}
+.price{display:block;margin-top:6px;font-weight:bold;color:#5a2a18;border-top:1px dashed #b99a70;padding-top:4px}
+.price.sold{color:#8a7a60;text-decoration:line-through}
+.rar-u{color:#2c4675;font-weight:bold}
+.rar-r{color:#a3741a;font-weight:bold}
+.card.r-r{outline:2px solid #d8a63c}
+.card.plus b{color:#2f6b3a}
+.relic .way{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#986342}
+.unit.elder img,.beast.elder img{filter:drop-shadow(0 0 5px #7a1a0c) saturate(.5) brightness(.62) contrast(1.4) sepia(.25) hue-rotate(-25deg)}
+.portraitPin.elder img,.landmark.elder{filter:saturate(.5) brightness(.65) contrast(1.35) sepia(.25)}
+.map.act2::before{content:'';position:absolute;inset:0;background:linear-gradient(#24365a,#7a3418);mix-blend-mode:multiply;opacity:.62;pointer-events:none}
+@media(max-width:720px){.ascend{font-size:14px}.asctext{font-size:13px}main h3{font-size:21px}}
+.relicmark{display:grid;place-items:center;border-radius:50%;font:bold 38px/1 Georgia,serif;color:var(--hue);background:radial-gradient(circle,#fff7e2 50%,#efcd78);border:3px double var(--hue);text-shadow:1px 1px 0 #e8bd70}
+.treasures .relicmark{font-size:64px}
+.landmark.glyphpin{display:grid;place-items:center;background:#ffebbc;font:bold 22px/1 Georgia,serif;color:#5a2a18}
+.route .landmark.glyphpin{font-size:26px}
+.collection .credit{font-style:italic;color:#6b4a2a;font-size:14px}
