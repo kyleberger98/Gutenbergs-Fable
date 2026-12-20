@@ -176,8 +176,8 @@ main:has(.cover){min-height:100svh;display:grid;place-items:center;padding:30px}
 .card{display:flex;flex-direction:column;justify-content:flex-start}
 /* Wide enemy art gets more of the arena on phones so the boss never looks smaller than the hero. */
 @media(max-width:720px){
- .arena:has(.wide) .unit:first-child{width:38%}
- .arena .unit.wide{width:58%}
+ .arena:has(.wide)>.unit{width:38%}
+ .arena .foes:has(.wide){width:58%}
 }
 /* Hero strategies */
 .hero .ways{display:block;margin-top:10px;font-size:14px;color:#80331c;letter-spacing:.04em}
@@ -216,3 +216,29 @@ main h3{font-weight:normal;font-size:26px;color:var(--gold);margin:22px 0 4px}
 .sheet3.relics1{background-image:url(assets/regalia1.webp)}
 .sheet3.relics2{background-image:url(assets/regalia2.webp)}
 .wayside{background-image:url(assets/wayside.webp);background-size:300% 100%;background-repeat:no-repeat}
+/* Several enemies: the hero stands left, the enemies share the right side and act left to right. */
+.foes{width:39%;display:flex;gap:3%;justify-content:center;align-items:flex-end}
+.foes>.unit{width:100%}
+.arena.team>.unit{width:30%}
+.arena.team .foes{width:67%}
+.arena.team .foes>.unit{width:48%}
+.arena.team .unit img{height:clamp(120px,22vh,240px)}
+button.unit.foe{position:relative;padding:4px 2px 6px;border-radius:8px;font-weight:bold;cursor:pointer;color:inherit}
+button.unit.foe:focus-visible{outline:3px dashed #254c72;outline-offset:3px}
+.unit.foe.aimed{box-shadow:0 0 0 3px #ae2914,0 0 0 6px #f7d98a}
+.unit.foe .aim{position:absolute;left:50%;top:-14px;transform:translateX(-50%);background:#fff1c9;border:1px solid #ae2914;border-radius:12px;padding:1px 8px 1px 4px;font-size:13px;color:#782d1e;white-space:nowrap;z-index:1}
+.unit.fallen{opacity:.35;filter:grayscale(1)}
+.kw{display:inline-flex;align-items:center;gap:3px;font-weight:bold;margin-right:4px;font-style:normal;vertical-align:middle}
+.combat-icon{display:inline-block;width:22px;height:22px;flex:none;background:url(assets/expansion/combat.webp) no-repeat 0 0/300% 300%}
+.combat-icon.target{background-position:0 0}.combat-icon.cleave{background-position:50% 0}.combat-icon.pierce{background-position:100% 0}.combat-icon.protect{background-position:50% 50%}
+.forecast{color:#e5c99a;font-style:italic;margin:-6px auto 8px}
+@media(max-width:720px){
+ .foes{width:46%}
+ .arena.team{padding:10px 2%}
+ .arena.team>.unit{width:29%}
+ .arena.team .foes{width:70%}
+ .arena.team .unit img{height:clamp(90px,15vh,140px)}
+ .arena.team .unit{font-size:12px}
+ .combat-icon{width:18px;height:18px}
+ .unit.foe .aim{font-size:11px}
+}

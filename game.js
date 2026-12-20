@@ -40,18 +40,32 @@ elder('snail2','snail','Bastion Snail','Raises 12 armor for the turn after Forti
 elder('bishop2','bishop','Hollow Archbishop','Tithe heals him for up to 6 damage that gets past your block.',{drain:6})
 elder('griffin2','redwing','Eyrie Griffin','It takes flight before diving. Save your strongest defense for the landing.')
 beasts.griffin2[1]=78;beasts.griffin2[2]=[['Talons',17,'claw'],['Ascend',0,'rise'],['Dive',29,'dive']]
+// The Guard Post: a Pavise Guard who shields a Yew Archer on alternate turns.
+beasts.pavise=['Pavise Guard',30,[['Shield bash',9,'bash'],['Raise pavise',0,'protect']],'While his pavise is raised, attacks on his allies strike him instead. He lowers it to bash, then raises it again.',{art:'expansion/pavise-guard',guard:1}]
+beasts.archer=['Yew Archer',22,[['Nock',0,'reload'],['Loose',15,'boltShot'],['Pin',7,'boltShot']],'Looses a heavy arrow on its second turn. Time your shot for when the pavise is down.',{art:'expansion/yew-archer'}]
+// Groups put more than one beast in a fight. Members act left to right.
+const groups={
+ guardpost:{name:'Guard Post',members:['pavise','archer'],tip:'The guard’s pavise is raised. Break the guard, or wait for it to drop and shoot the archer.'}
+}
 const acts=[
- {name:'The King’s Road',numeral:'I',battle:['wolf','hare','boar','goose'],elite:['axeman','snail','bishop'],boss:'redwing'},
+ {name:'The King’s Road',numeral:'I',battle:['wolf','hare','boar','goose','guardpost'],elite:['axeman','snail','bishop'],boss:'redwing'},
  {name:'The Crown Road',numeral:'II',battle:['wolf2','hare2','boar2','goose2'],elite:['axeman2','snail2','bishop2','griffin2'],boss:'dragon'}
 ]
 const enemies=Object.keys(beasts)
-const artOf=id=>(beasts[id][4]||{}).art||id
-let opponent,armor
-function intent(){return foe[2][(turn-1)%foe[2].length]}
+const artOf=id=>groups[id]?artOf(groups[id].members[0]):(beasts[id][4]||{}).art||id
+// Fight state: foes is the list of enemies, T the enemy the player is aiming at.
+// Each enemy keeps its own HP, burn, frost, Mark and armor. Block belongs to the player.
+let foes=[],T=null,fallen=null
+const alive=()=>foes.filter(e=>e.hp>0)
+const intentOf=e=>e.hits[(turn-1)%e.hits.length]
+const swingOf=e=>{const n=intentOf(e)[1];return n?Math.max(0,n-e.frost):0}
+// A raised pavise turns single-target attacks on the guard's allies onto the guard.
+const guardFor=e=>foes.find(g=>g!==e&&g.hp>0&&g.raised)
+function retarget(){if(!T||T.hp<=0)T=alive()[0]||T;return T}
 function bestiary(){
- show('<h2>Bestiary</h2>'+acts.map(a=>'<h3>Act '+a.numeral+': '+a.name+'</h3>'+[...a.battle,...a.elite,a.boss].map(id=>{
+ show('<h2>Bestiary</h2>'+acts.map(a=>'<h3>Act '+a.numeral+': '+a.name+'</h3>'+[...a.battle,...a.elite,a.boss].flatMap(id=>groups[id]?groups[id].members:[id]).map(id=>{
    const [name,,,tip,o={}]=beasts[id]
-   const rank=a.boss===id?'Boss':a.elite.includes(id)?'Elite':'Duel'
+   const rank=a.boss===id?'Boss':a.elite.includes(id)?'Elite':a.battle.includes(id)?'Duel':'Duel, Guard Post'
    return `<div class="relic beast ${o.elder?'elder':''}"><img src="assets/${artOf(id)}.webp" alt=""><div><b>${name}</b> · ${rank}<br>${tip}</div></div>`
  }).join('')).join(''))
 }
@@ -75,7 +89,7 @@ const cards={
   vow:K('Crusader’s Vow',1,'power',0,'valor','r','Power. Gain 1 Valor at the start of each turn.',()=>P.vow++,{up:U('Power. Gain 1 Valor now and at the start of each turn.',()=>{P.vow++;valor++})}),
   gauntlet:K('Gauntlet Blow',0,'atk',0,'valor','c','Deal 3 damage. Gain 1 Valor.',()=>{hit(3);valor++},{mv:'bash',up:U('Deal 5 damage. Gain 1 Valor.',()=>{hit(5);valor++})}),
   flurry:K('Flurry of Blows',1,'atk',0,'valor','u','Deal 4 damage three times.',()=>hit(4,3),{mv:'crosscut',up:U('Deal 4 damage four times.',()=>hit(4,4))}),
-  lance:K('Sun Lance',2,'atk',0,'valor','c','Deal 19 damage.',()=>hit(19),{mv:'lance',up:U('Deal 26 damage.',()=>hit(26))}),
+  lance:K('Sun Lance',2,'atk',0,'valor','c','Deal 19 damage.',()=>hit(19),{pierce:1,mv:'lance',up:U('Deal 26 damage.',()=>hit(26))}),
   penance:K('Penance',0,'skill',0,'martyr','c','Lose 3 HP. Gain 2 energy. Draw 1 card.',()=>{lose(3);energy+=2;drawN(1)},{mv:'heal',up:U('Lose 3 HP. Gain 2 energy. Draw 2 cards.',()=>{lose(3);energy+=2;drawN(2)})}),
   shirt:K('Hair Shirt',1,'power',0,'martyr','r','Power. At the start of each turn, lose 2 HP, draw 1 card and gain 1 energy.',()=>P.shirt++,{up:{c:0}}),
   crusade:K('Crimson Crusade',2,'atk',0,'martyr','r','Deal 10 damage, plus 1 for each HP you have lost this fight.',()=>hit(10+lost),{mv:'lance',up:U('Deal 14 damage, plus 1 for each HP you have lost this fight.',()=>hit(14+lost))}),
@@ -85,21 +99,21 @@ const cards={
   ember:K('Kindle',1,'atk',1,'fire','c','Deal 5 damage. Apply 5 burn.',()=>{hit(5);addBurn(5)},{mv:'fire',up:U('Deal 7 damage. Apply 7 burn.',()=>{hit(7);addBurn(7)})}),
   rune:K('Fire Sigil',1,'atk',1,'fire','c','Deal 2 damage. Apply 9 burn.',()=>{hit(2);addBurn(9)},{mv:'brand',up:U('Deal 3 damage. Apply 12 burn.',()=>{hit(3);addBurn(12)})}),
   bolt:K('Comet',2,'atk',1,'fire','u','Deal 13 damage. Apply 6 burn.',()=>{hit(13);addBurn(6)},{mv:'comet',up:U('Deal 16 damage. Apply 8 burn.',()=>{hit(16);addBurn(8)})}),
-  fan:K('Fan the Flames',0,'skill',1,'fire','u','Double the enemy’s burn. Once per fight.',()=>addBurn(burn),{ex:1,mv:'burn',up:U('Triple the enemy’s burn. Once per fight.',()=>addBurn(burn*2))}),
-  pyre:K('Pyre',1,'atk',1,'fire','u','Deal damage equal to twice the enemy’s burn.',()=>hit(2*burn),{mv:'fire',up:U('Deal damage equal to three times the enemy’s burn.',()=>hit(3*burn))}),
+  fan:K('Fan the Flames',0,'skill',1,'fire','u','Double the enemy’s burn. Once per fight.',()=>addBurn(T.burn),{ex:1,mv:'burn',up:U('Triple the enemy’s burn. Once per fight.',()=>addBurn(T.burn*2))}),
+  pyre:K('Pyre',1,'atk',1,'fire','u','Deal damage equal to twice the enemy’s burn.',()=>hit(2*T.burn),{mv:'fire',up:U('Deal damage equal to three times the enemy’s burn.',()=>hit(3*T.burn))}),
   everburn:K('Everburn',1,'power',1,'fire','r','Power. Burn no longer fades.',()=>P.everburn=1,{mv:'burn',up:{c:0}}),
   veil:K('Star Veil',1,'skill',1,'arcane','c','Gain 8 block. Draw 1 card.',()=>{gain(8);drawN(1)},{mv:'moon',up:U('Gain 11 block. Draw 1 card.',()=>{gain(11);drawN(1)})}),
   storm:K('Thunderbolt',2,'atk',1,'arcane','c','Deal 14 damage. Draw 2 cards.',()=>{hit(14);drawN(2)},{mv:'lightning',up:U('Deal 18 damage. Draw 2 cards.',()=>{hit(18);drawN(2)})}),
   surge:K('Mana Surge',0,'skill',1,'arcane','c','Gain 2 energy. Draw 1 card. Once per fight.',()=>{energy+=2;drawN(1)},{ex:1,mv:'oath',up:U('Gain 3 energy. Draw 1 card. Once per fight.',()=>{energy+=3;drawN(1)})}),
   font:K('Mana Font',1,'power',1,'arcane','r','Power. Gain 1 extra energy each turn.',()=>P.font++,{mv:'moon',up:{c:0}}),
   echo:K('Echo',0,'skill',1,'arcane','u','The next card you play this turn is played twice.',()=>echo++,{mv:'moon',up:U('The next two cards you play this turn are played twice.',()=>echo+=2)}),
-  arcbolt:K('Arcane Bolt',1,'atk',1,'arcane','c','Deal 8 damage. Gain 1 energy next turn.',()=>{hit(8);nextEnergy++},{mv:'lightning',up:U('Deal 11 damage. Gain 1 energy next turn.',()=>{hit(11);nextEnergy++})}),
-  meteor:K('Meteor',3,'atk',1,'arcane','r','Deal 32 damage.',()=>hit(32),{mv:'comet',up:U('Deal 42 damage.',()=>hit(42))}),
+  arcbolt:K('Arcane Bolt',1,'atk',1,'arcane','c','Deal 8 damage. Gain 1 energy next turn.',()=>{hit(8);nextEnergy++},{pierce:1,mv:'lightning',up:U('Deal 11 damage. Gain 1 energy next turn.',()=>{hit(11);nextEnergy++})}),
+  meteor:K('Meteor',3,'atk',1,'arcane','r','Deal 32 damage to every enemy.',()=>hit(32),{cleave:1,mv:'comet',up:U('Deal 42 damage to every enemy.',()=>hit(42))}),
   frostbolt:K('Frost Bolt',1,'atk',1,'frost','c','Deal 7 damage. Apply 4 frost.',()=>{hit(7);addFrost(4)},{mv:'ink',up:U('Deal 9 damage. Apply 6 frost.',()=>{hit(9);addFrost(6)})}),
-  icewall:K('Ice Wall',1,'skill',1,'frost','c','Gain 6 block, plus 2 for each frost on the enemy.',()=>gain(6+2*frost),{mv:'shield',up:U('Gain 8 block, plus 3 for each frost on the enemy.',()=>gain(8+3*frost))}),
+  icewall:K('Ice Wall',1,'skill',1,'frost','c','Gain 6 block, plus 2 for each frost on the enemy.',()=>gain(6+2*T.frost),{mv:'shield',up:U('Gain 8 block, plus 3 for each frost on the enemy.',()=>gain(8+3*T.frost))}),
   blizzard:K('Blizzard',1,'skill',1,'frost','u','Apply 6 frost.',()=>addFrost(6),{mv:'moon',up:U('Apply 9 frost.',()=>addFrost(9))}),
-  shatter:K('Shatter',2,'atk',1,'frost','r','Deal 5 damage for each frost, then remove all frost.',()=>{hit(5*frost);frost=0},{mv:'lightning',up:U('Deal 7 damage for each frost, then remove all frost.',()=>{hit(7*frost);frost=0})}),
-  permafrost:K('Permafrost',1,'power',1,'frost','r','Power. Apply 3 frost at the start of each turn.',()=>P.permafrost+=3,{mv:'moon',up:U('Power. Apply 4 frost at the start of each turn.',()=>P.permafrost+=4)}),
+  shatter:K('Shatter',2,'atk',1,'frost','r','Deal 5 damage for each frost, then remove all frost.',()=>{const e=T;hit(5*e.frost);e.frost=0},{mv:'lightning',up:U('Deal 7 damage for each frost, then remove all frost.',()=>{const e=T;hit(7*e.frost);e.frost=0})}),
+  permafrost:K('Permafrost',1,'power',1,'frost','r','Power. Apply 3 frost to each enemy at the start of each turn.',()=>P.permafrost+=3,{mv:'moon',up:U('Power. Apply 4 frost to each enemy at the start of each turn.',()=>P.permafrost+=4)}),
   // Thief
   shiv:K('Stiletto',0,'atk',2,'blades','c','Deal 4 damage.',()=>hit(4),{mv:'knife',up:U('Deal 6 damage.',()=>hit(6))}),
   quill:K('Quick Ink',0,'atk',2,'blades','c','Deal 3 damage. Draw 1 card.',()=>{hit(3);drawN(1)},{mv:'ink',up:U('Deal 5 damage. Draw 1 card.',()=>{hit(5);drawN(1)})}),
@@ -110,16 +124,16 @@ const cards={
   dash:K('Sidestep',1,'skill',2,'shadow','c','Gain 6 block. Draw 1 card.',()=>{gain(6);drawN(1)},{mv:'dodge',up:U('Gain 9 block. Draw 1 card.',()=>{gain(9);drawN(1)})}),
   gamble:K('Calculated Gamble',0,'skill',2,'shadow','u','Discard your hand, then draw that many cards. Once per fight.',()=>{const n=hand.length;dropAll();drawN(n)},{ex:1,mv:'dodge',up:U('Discard your hand, then draw that many cards.',()=>{const n=hand.length;dropAll();drawN(n)},{ex:0})}),
   tumble:K('Tumble',0,'skill',2,'shadow','c','Discard a random card. Draw 2 cards.',()=>{tossOne();drawN(2)},{mv:'dodge',up:U('Discard a random card. Draw 3 cards.',()=>{tossOne();drawN(3)})}),
-  caltrops:K('Caltrops',1,'atk',2,'shadow','c','Deal 8 damage. Sly: deal 8 damage.',()=>hit(8),{sly:()=>hit(8),mv:'knife',up:U('Deal 11 damage. Sly: deal 11 damage.',()=>hit(11),{sly:()=>hit(11)})}),
+  caltrops:K('Caltrops',1,'atk',2,'shadow','c','Deal 8 damage to every enemy. Sly: deal 8 damage to every enemy.',()=>hit(8),{cleave:1,sly:()=>hit(8),mv:'knife',up:U('Deal 11 damage to every enemy. Sly: deal 11 damage to every enemy.',()=>hit(11),{sly:()=>hit(11)})}),
   cache:K('Hidden Cache',1,'skill',2,'shadow','u','Gain 7 block. Sly: gain 1 energy next turn.',()=>gain(7),{sly:()=>nextEnergy++,mv:'shield',up:U('Gain 10 block. Sly: gain 1 energy next turn.',()=>gain(10))}),
   cutpurse:K('Cutpurse',1,'power',2,'shadow','r','Power. Whenever you discard a card, deal 3 damage.',()=>P.cutpurse+=3,{mv:'knife',up:U('Power. Whenever you discard a card, deal 5 damage.',()=>P.cutpurse+=5)}),
   markdeath:K('Mark for Death',1,'skill',2,'mark','c','Apply 4 Mark.',()=>addMark(4),{mv:'ink',up:U('Apply 6 Mark.',()=>addMark(6))}),
-  aim:K('Deadly Aim',0,'atk',2,'mark','c','Deal 3 damage. Apply 1 Mark.',()=>{hit(3);addMark(1)},{mv:'knife',up:U('Deal 5 damage. Apply 2 Mark.',()=>{hit(5);addMark(2)})}),
+  aim:K('Deadly Aim',0,'atk',2,'mark','c','Deal 3 damage. Apply 1 Mark.',()=>{hit(3);addMark(1)},{pierce:1,mv:'knife',up:U('Deal 5 damage. Apply 2 Mark.',()=>{hit(5);addMark(2)})}),
   blossom:K('Death Blossom',2,'atk',2,'mark','u','Deal 2 damage six times.',()=>hit(2,6),{mv:'crosscut',up:U('Deal 2 damage eight times.',()=>hit(2,8))}),
-  hunter:K('Hunter’s Eye',1,'power',2,'mark','r','Power. Apply 2 Mark at the start of each turn.',()=>P.hunter+=2,{mv:'ink',up:U('Power. Apply 3 Mark at the start of each turn.',()=>P.hunter+=3)}),
+  hunter:K('Hunter’s Eye',1,'power',2,'mark','r','Power. Apply 2 Mark to each enemy at the start of each turn.',()=>P.hunter+=2,{mv:'ink',up:U('Power. Apply 3 Mark to each enemy at the start of each turn.',()=>P.hunter+=3)}),
   // Shared bestiary cards: any hero can draft these. Art in marginalia.webp.
-  quarrel:K('Quarrel',1,'atk',-1,'bestiary','c','Deal 6 damage. Draw 1 card.',()=>{hit(6);drawN(1)},{mv:'boltShot',up:U('Deal 9 damage. Draw 1 card.',()=>{hit(9);drawN(1)})}),
-  rush:K('Tusk Rush',2,'atk',-1,'bestiary','u','Deal 13 damage. Gain 8 block.',()=>{hit(13);gain(8)},{mv:'charge',up:U('Deal 17 damage. Gain 10 block.',()=>{hit(17);gain(10)})}),
+  quarrel:K('Quarrel',1,'atk',-1,'bestiary','c','Deal 6 damage. Draw 1 card.',()=>{hit(6);drawN(1)},{pierce:1,mv:'boltShot',up:U('Deal 9 damage. Draw 1 card.',()=>{hit(9);drawN(1)})}),
+  rush:K('Tusk Rush',2,'atk',-1,'bestiary','u','Deal 13 damage to every enemy. Gain 8 block.',()=>{hit(13);gain(8)},{cleave:1,mv:'charge',up:U('Deal 17 damage to every enemy. Gain 10 block.',()=>{hit(17);gain(10)})}),
   pike:K('Pike Guard',1,'atk',-1,'bestiary','c','Deal 3 damage. Gain 8 block.',()=>{hit(3);gain(8)},{mv:'thrust',up:U('Deal 5 damage. Gain 11 block.',()=>{hit(5);gain(11)})}),
   shell:K('Shell Keep',2,'skill',-1,'bestiary','u','Gain 13 block. Draw 1 card.',()=>{gain(13);drawN(1)},{mv:'fortify',up:U('Gain 17 block. Draw 1 card.',()=>{gain(17);drawN(1)})}),
   tithe:K('Tithe',1,'skill',-1,'bestiary','u','Gain 4 block. Draw 2 cards.',()=>{gain(4);drawN(2)},{mv:'oath',up:U('Gain 7 block. Draw 2 cards.',()=>{gain(7);drawN(2)})}),
@@ -140,17 +154,20 @@ const keywords={
   Frost:'Each enemy attack deals 1 less damage per frost. Fades by 1 after each enemy attack.',
   Mark:'Each hit from your attacks deals 1 more damage per Mark. Mark never fades.',
   Sly:'Triggers when the card is discarded without being played, including at the end of your turn.',
-  Power:'Played once. Lasts for the rest of the fight.'
+  Power:'Played once. Lasts for the rest of the fight.',
+  Cleave:'The attack hits every enemy.',
+  Pierce:'The attack ignores armor and a raised pavise.',
+  Protect:'While a guard’s pavise is raised, attacks aimed at his allies strike him instead.'
 }
-let hero,deck,hp,stage,foe,life,burn,energy,block,turn,played,hand,pile,discard,phase,choices,log
+let hero,deck,hp,stage,energy,block,turn,played,hand,pile,discard,phase,choices,log
 // Per-fight state for the hero strategies.
-let valor,frost,mark,lost,P,echo,nextEnergy,turnEnergy,absorbed,sleight
+let valor,lost,P,echo,nextEnergy,turnEnergy,absorbed,sleight,cleaving,piercing
 function show(html){
   modal.querySelector('article').innerHTML=html
   modal.showModal()
   modal.scrollTop=0
 }
-document.querySelector('#help').onclick=()=>show('<h2>How to play</h2><p>Choose a hero and follow the gold-rimmed stops up the map to defeat Redwing, then take the Crown Road to the Crown Eater. Tap a card to play it. The red tab shows its energy cost. You get 3 energy each turn.</p><p>Check the enemy’s next attack. Block absorbs damage for one turn. Burn hurts the enemy before it attacks, then drops by 1.</p><p>End your turn to discard your hand and draw five more. The discard pile reshuffles when needed. Win a duel for gold and a card. Elites also grant relics. Visit abbeys to heal, erase a card or illuminate one. Vaults offer relics and scribes offer free cards. Merchants sell cards, relics and erasures for gold, and wayside stops hold small stories with choices. Your run saves after every stop, so you can close the page and continue later.</p><p>Each hero drafts only their own cards, built around three strategies. Mix them: the strongest decks join two together.</p>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'.</b> '+v+'</p>').join(''))
+document.querySelector('#help').onclick=()=>show('<h2>How to play</h2><p>Choose a hero and follow the gold-rimmed stops up the map to defeat Redwing, then take the Crown Road to the Crown Eater. Tap a card to play it. The red tab shows its energy cost. You get 3 energy each turn.</p><p>Check the enemy’s next attack. Block absorbs damage for one turn. Burn hurts the enemy before it attacks, then drops by 1.</p><p>End your turn to discard your hand and draw five more. The discard pile reshuffles when needed. Win a duel for gold and a card. Elites also grant relics. Visit abbeys to heal, erase a card or illuminate one. Vaults offer relics and scribes offer free cards. Merchants sell cards, relics and erasures for gold, and wayside stops hold small stories with choices. Your run saves after every stop, so you can close the page and continue later.</p><p>When more than one enemy appears, tap an enemy, or Tab to it and press Enter, to aim your attacks. Arrow keys switch targets. A raised pavise sends attacks on the guard’s allies to the guard; Pierce gets past it and Cleave hits every enemy.</p><p>Each hero drafts only their own cards, built around three strategies. Mix them: the strongest decks join two together.</p>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'.</b> '+v+'</p>').join(''))
 document.querySelector('#home').onclick=()=>{
   if(resolving)return
   if(!['title','menu','finished'].includes(phase)) show('<p>Abandon this run?</p><button data-action="abandon">Return to title</button> ')
@@ -180,17 +197,21 @@ function shuffle(items){
 }
 function fight(){
   phase='battle'
-  opponent=node.enemy
-  armor=0;block=0
-  const [name,base,hits,tip]=beasts[opponent]
+  block=0
+  const members=groups[node.enemy]?groups[node.enemy].members:[node.enemy]
   const scale=stage===2?0:node.r
   const bump=[asc>=2?1:0,asc>=7?2:0,asc>=10?3:0][stage]
   const tough=[1,asc>=1?1.15:1,asc>=3?1.15:1][stage]
-  foe=[name,Math.round((base+scale*4)*tough),hits.map(([label,n,move])=>[label,n?n+Math.floor(scale/2)+bump:0,move])]
-  life=foe[1];burn=has(8)?5:0;turn=0
-  valor=has('lion')?2:0;frost=has('crown')?5:0;mark=has('horn')?3:0;lost=nextEnergy=0;echo=0;mirror=has('mirror')
+  foes=members.map((id,i)=>{
+    const [name,base,hits,,o={}]=beasts[id]
+    const max=Math.round((base+scale*(members.length>1?3:4))*tough)
+    return {uid:'e'+i,id,name,max,hp:max,o,hits:hits.map(([label,n,move])=>[label,n?n+Math.floor(scale/2)+bump:0,move]),
+      burn:has(8)?5:0,frost:has('crown')?5:0,mark:has('horn')?3:0,armor:0,raised:!!o.guard}
+  })
+  T=foes[0];fallen=null;turn=0
+  valor=has('lion')?2:0;lost=nextEnergy=0;echo=0;mirror=has('mirror')
   P={fortress:0,vow:0,shirt:0,bloodvow:0,everburn:0,font:0,permafrost:0,cuts:0,cutpurse:0,hunter:0}
-  pile=shuffle(deck);discard=[];hand=[];log=tip
+  pile=shuffle(deck);discard=[];hand=[];log=groups[node.enemy]?groups[node.enemy].tip:beasts[members[0]][3]
   begin()
 }
 function begin(){
@@ -198,24 +219,38 @@ function begin(){
   energy=turnEnergy=3+P.font+(turn===1&&has(7)?1:0)+nextEnergy;nextEnergy=0
   if(!P.fortress)block=has('rampart')?Math.min(block,10):0
   block+=(has(0)?2:0)+(turn===1&&has(3)?6:0)
-  valor+=P.vow;if(P.permafrost)addFrost(P.permafrost);if(P.hunter)addMark(P.hunter)
+  valor+=P.vow
+  for(const e of alive()){if(P.permafrost)addFrost(P.permafrost,e);if(P.hunter)addMark(P.hunter,e)}
   draw((turn===1&&has(4)?6:5)+P.shirt+(has('dice')?1:0))
   if(has('belt'))give('knife')
   if(P.shirt){lose(2*P.shirt);energy+=P.shirt;turnEnergy+=P.shirt}
   render()
 }
-// Combat helpers used by card effects and relics.
-function pierce(raw){const stop=Math.min(raw,armor);armor-=stop;absorbed+=stop;life-=raw-stop;return raw-stop}
+// Combat helpers used by card effects and relics. Damage and statuses land on T.
+function pierce(raw){
+  retarget()
+  const stop=piercing?0:Math.min(raw,T.armor)
+  T.armor-=stop;absorbed+=stop;T.hp-=raw-stop
+  return raw-stop
+}
+// Repeated hits move on to the next living enemy if the target falls. Cleave hits each enemy in turn.
 function hit(base,times=1){
+  if(cleaving){const aim=T;let d=0;for(const e of alive()){T=e;d+=strike(base,times)}T=aim;return d}
+  return strike(base,times)
+}
+function strike(base,times){
   let dealt=0
-  const opal=has('opal')?Math.floor(burn/4):0
-  for(let k=0;k<times;k++){dealt+=pierce(Math.max(0,base+valor+mark+opal+sleight));sleight=0}
+  for(let k=0;k<times;k++){
+    if(T.hp<=0){retarget();if(T.hp<=0)break}
+    const opal=has('opal')?Math.floor(T.burn/4):0
+    dealt+=pierce(Math.max(0,base+valor+T.mark+opal+sleight));sleight=0
+  }
   return dealt
 }
 function gain(n){block+=n+(n>0&&has('bracer')?2:0)}
-function addBurn(n){if(n>0)burn+=n+(has('censer')?2:0)}
-function addFrost(n){if(n>0){frost+=n;if(has('locket'))block+=2}}
-function addMark(n){if(n>0)mark+=n+(has('barb')?1:0)}
+function addBurn(n,e=T){if(n>0)e.burn+=n+(has('censer')?2:0)}
+function addFrost(n,e=T){if(n>0){e.frost+=n;if(has('locket'))block+=2}}
+function addMark(n,e=T){if(n>0)e.mark+=n+(has('barb')?1:0)}
 function lose(n){const taken=Math.max(0,Math.min(n,hp-1));hurt(taken);return taken}
 function hurt(n){
   if(!n)return
@@ -229,7 +264,7 @@ function tossOne(){if(hand.length)drop(hand.splice(Math.floor(Math.random()*hand
 // Discarding an unplayed card fires Sly, Cutpurse and Smoke Pouch. Tokens vanish.
 function drop(id){
   const c=cd(id)
-  if(c.sly)c.sly()
+  if(c.sly){cleaving=!!c.cleave;c.sly();cleaving=false}
   if(P.cutpurse)pierce(P.cutpurse)
   if(has('pouch'))block+=2
   if(!c.tok)discard.push(id)
@@ -263,7 +298,7 @@ let resolving=false
 async function animateMove(move,damage,defense=0,healed=0,fire=0,enemy=false){
   const arena=main.querySelector('.arena')
   if(!arena || !arena.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return
-  const [heroImg,foeImg]=arena.querySelectorAll('img')
+  const heroImg=arena.querySelector('.unit img'),foeImg=arena.querySelectorAll('.foe img')[fx.foe]||arena.querySelector('.foe img')
   const from=enemy?foeImg:heroImg,to=enemy?heroImg:foeImg
   const box=arena.getBoundingClientRect(),dir=enemy?-1:1
   const point=el=>{
@@ -295,7 +330,7 @@ async function animateMove(move,damage,defense=0,healed=0,fire=0,enemy=false){
   }
   const burst=(at,height,delay=220)=>mark('star',at,height,gilt,delay,.8)
   const shot=(shape,color,angle=0,high=0)=>mark(shape,x,y-high,color,0,1,angle,delta,high)
-  const step=enemy&&!attack()?0:move==='dodge'?-.17:move==='burn'?0:(damage||enemy) ? .19 : .035
+  const step=enemy&&!fx.swing?0:move==='dodge'?-.17:move==='burn'?0:(damage||enemy) ? .19 : .035
   if(step&&!['charge','gore','dive'].includes(move))run(from,[{transform:'none'},{transform:`translate(${delta*step}px,-4px)`,offset:.45},{transform:'none'}],380)
   switch(move){
     case 'boltShot':case 'volley':
@@ -335,11 +370,11 @@ async function animateMove(move,damage,defense=0,healed=0,fire=0,enemy=false){
   if(defense)label(x,y-28,'+'+defense+' block',blue,80)
   if(healed)label(x,y+18,'+'+healed+' HP','#205739',130)
   if(fire)label(tx,ty+18,'+'+fire+' burn','#924814',170)
-  if(enemy&&attack()&&block)mark('shield',tx+28*scale,ty,blue,140,.9)
+  if(enemy&&fx.swing&&block)mark('shield',tx+28*scale,ty,blue,140,.9)
   if(damage){
     run(to,[{transform:'none'},{transform:`translateX(${dir*14}px) rotate(${dir*4}deg)`},{transform:'none'}],190,205)
     label(tx,ty-28,'−'+damage,red,190)
-  }else if(enemy&&attack())label(tx,ty-28,'Blocked',blue,190)
+  }else if(enemy&&fx.swing)label(tx,ty-28,'Blocked',blue,190)
   await Promise.allSettled(tasks)
   nodes.forEach(el=>el.remove())
 }
@@ -350,80 +385,132 @@ async function resolveMove(...args){
   finally{resolving=false}
 }
 
+// Damage to every enemy, used to compare before and after a card.
+const sumHP=()=>foes.reduce((a,e)=>a+Math.max(0,e.hp),0)
 async function play(i){
-  if(resolving||phase!=='battle'||!hand[i]) return
+  if(resolving||phase!=='battle'||!hand[i]||cd(hand[i]).c>energy) return
+  const {c,dealt,struck,was,aim}=cast(i)
+  const move=c.mv||(c.k==='atk'?'slash':c.k==='power'?'oath':'shield')
+  fx={foe:foes.indexOf(struck),swing:0}
+  await resolveMove(move,Math.max(0,dealt),Math.max(0,block-was.block),Math.max(0,hp-was.hp),Math.max(0,struck.burn-was.burn))
+  T=aim.hp>0?aim:T
+  if(!alive().length) return win()
+  retarget()
+  render()
+}
+// Resolves a card's rules with no animation or redraw, so tests and the simulator can use it too.
+function cast(i){
   const id=hand[i],c=cd(id)
-  if(c.c>energy)return
-  const was={life,block,hp,burn,frost,mark,valor,energy:energy-c.c,cards:hand.length-1}
+  retarget()
+  // A raised pavise takes single-target attacks aimed at the guard's allies. Pierce and Cleave get past it.
+  const aim=T,guard=c.k==='atk'&&!c.pierce&&!c.cleave&&guardFor(T)
+  if(guard)T=guard
+  const struck=T
+  const was={life:sumHP(),block,hp,burn:T.burn,frost:T.frost,mark:T.mark,valor,energy:energy-c.c,cards:hand.length-1}
   hand.splice(i,1);energy-=c.c;played++;absorbed=0
   if(c.k==='atk'&&++attacks===3&&has('spurs'))valor++
   sleight=has(2)&&played>2?4:0
   let times=1
   if(mirror){times=2;mirror=false}
   else if(echo>0&&baseId(id)!=='echo'){times=2;echo--}
-  for(let k=0;k<times;k++)c.fx()
+  cleaving=!!c.cleave;piercing=!!c.pierce
+  // A second play (Echo or the Mirror) finds the next living enemy if the first one fell.
+  for(let k=0;k<times&&(k===0||retarget().hp>0);k++)c.fx()
+  cleaving=piercing=false
   if(sleight)pierce(sleight)
   sleight=0
   if(P.cuts)pierce(P.cuts)
   if(played===4&&has('ring'))energy++
   if(!c.ex&&!c.tok&&c.k!=='power')discard.push(id)
-  const dealt=was.life-life
+  const dealt=was.life-sumHP(),e=struck
   const delta=(n,label)=>n>0&&'+'+n+' '+label
-  log=c.n+(times>1?' (twice)':'')+' · '+[absorbed&&absorbed+' absorbed',dealt>0&&dealt+' damage',delta(block-was.block,'block'),delta(hp-was.hp,'HP'),hp<was.hp&&'−'+(was.hp-hp)+' HP',delta(burn-was.burn,'burn'),delta(frost-was.frost,'frost'),delta(mark-was.mark,'Mark'),delta(valor-was.valor,'Valor'),delta(energy-was.energy,'energy'),delta(hand.length-was.cards,hand.length-was.cards===1?'card':'cards'),c.k==='power'&&'Power active'].filter(Boolean).join(' · ')
-  const move=c.mv||(c.k==='atk'?'slash':c.k==='power'?'oath':'shield')
-  await resolveMove(move,Math.max(0,dealt),Math.max(0,block-was.block),Math.max(0,hp-was.hp),Math.max(0,burn-was.burn))
-  if(life<=0) return win()
-  render()
+  log=c.n+(times>1?' (twice)':'')+(guard?' · the pavise takes it':'')+(c.cleave&&foes.length>1?' · every enemy':'')+' · '+[absorbed&&absorbed+' absorbed',dealt>0&&dealt+' damage',delta(block-was.block,'block'),delta(hp-was.hp,'HP'),hp<was.hp&&'−'+(was.hp-hp)+' HP',delta(e.burn-was.burn,'burn'),delta(e.frost-was.frost,'frost'),delta(e.mark-was.mark,'Mark'),delta(valor-was.valor,'Valor'),delta(energy-was.energy,'energy'),delta(hand.length-was.cards,hand.length-was.cards===1?'card':'cards'),c.k==='power'&&'Power active'].filter(Boolean).join(' · ')
+  return {c,dealt,struck,was,aim}
 }
-function attack(){const n=intent()[1];return n?Math.max(0,n-frost):0}
+// Which enemy an animation starts from or flies toward, and the acting enemy's swing.
+let fx={foe:0,swing:0}
+function attack(){return swingOf(retarget())}
+// Enemies act left to right. Burn ticks on each enemy just before it acts; a burned-out enemy skips its action.
 async function endTurn(){
   if(resolving||phase!=='battle')return
-  const before=life;absorbed=0;sleight=0
+  const before=sumHP();absorbed=0;sleight=0
   if(has('lodestone'))nextEnergy+=Math.min(2,energy)
   dropAll()
-  const sly=before-life
-  if(sly>0)await resolveMove('knife',sly)
-  if(life<=0)return win()
-  const fire=burn?burn+(has(1)?2:0):0
-  if(fire)await resolveMove('burn',fire)
-  life-=fire
-  if(!P.everburn)burn=Math.max(0,burn-1)
-  if(life<=0)return win()
+  const sly=before-sumHP()
+  if(sly>0){fx={foe:foes.indexOf(retarget()),swing:0};await resolveMove('knife',sly)}
+  if(!alive().length)return win()
   myTurn=false
-  const [label,amount,move]=intent(),o=beasts[opponent][4]||{}
-  const swing=attack(),loss=Math.max(0,swing-block)
-  block=Math.max(0,block-swing)
-  const drain=move==='drain'?Math.min(loss,o.drain||4,foe[1]-life):0
-  armor=move==='fortify'?(o.armor||8):0
-  await resolveMove(move,loss,armor,drain,0,true)
-  life+=drain
-  hurt(loss)
-  if(amount)frost=Math.max(0,frost-1)
-  if(hp<=0)return finish(false)
-  if(life<=0)return win()
-  log=(sly>0?'Discards dealt '+sly+'. ':'')+(fire?'Burn dealt '+fire+'. ':'')+(!amount?label+'. '+beasts[opponent][3]:loss?'You lost '+loss+' health.':'You blocked the entire attack.')+(drain?' '+foe[0]+' healed '+drain+'.':'')
+  const notes=[]
+  for(const e of foes){
+    if(e.hp<=0)continue
+    const i=foes.indexOf(e),many=foes.length>1?e.name+': ':''
+    const fire=e.burn?e.burn+(has(1)?2:0):0
+    if(fire){fx={foe:i,swing:0};await resolveMove('burn',fire)}
+    e.hp-=fire
+    if(!P.everburn)e.burn=Math.max(0,e.burn-1)
+    if(e.hp<=0){notes.push(many+'burned down.');continue}
+    const [label,amount,move]=intentOf(e)
+    const swing=swingOf(e),loss=Math.max(0,swing-block)
+    block=Math.max(0,block-swing)
+    const drain=move==='drain'?Math.min(loss,e.o.drain||4,e.max-e.hp):0
+    e.armor=move==='fortify'?(e.o.armor||8):move==='protect'&&!foes.some(f=>f!==e&&f.hp>0)?6:0
+    if(e.o.guard)e.raised=move==='protect'
+    fx={foe:i,swing}
+    await resolveMove(move,loss,e.armor,drain,0,true)
+    e.hp+=drain
+    hurt(loss)
+    if(amount)e.frost=Math.max(0,e.frost-1)
+    if(hp<=0)return finish(false)
+    notes.push(many+(fire?'burn dealt '+fire+'. ':'')+(!amount?label+'.'+(foes.length>1?'':' '+beasts[e.id][3]):loss?'you lost '+loss+' health.':'you blocked the attack.')+(drain?' '+e.name+' healed '+drain+'.':''))
+    if(!alive().length)return win()
+  }
+  if(!alive().length)return win()
+  log=(sly>0?'Discards dealt '+sly+'. ':'')+notes.map(n=>n[0].toUpperCase()+n.slice(1)).join(' ')
+  retarget()
   begin()
 }
 function card(id,i,action='play',note=''){
   const c=cd(id),way=c.s==='bestiary'?'Bestiary':c.h>=0&&heroes[c.h][7].find(s=>s[0]===c.s)[1]
   const tag=[way,c.r!=='b'&&`<span class="rar-${c.r}">${rarities[c.r]}</span>`].filter(Boolean).join(' · ')
-  const face=`<span class="cost" aria-label="${c.c} energy">${c.c}</span>${miniature(id)}<b>${c.n}</b><span class="effects">${tag?`<i class="way">${tag}</i>`:''}${c.t}</span>${note}`
+  const kw=c.cleave?icon('cleave','Cleave'):c.pierce?icon('pierce','Pierce'):''
+  const face=`<span class="cost" aria-label="${c.c} energy">${c.c}</span>${miniature(id)}<b>${c.n}</b><span class="effects">${tag?`<i class="way">${tag}</i>`:''}${kw}${c.t}</span>${note}`
   const cls=`paper card ${c.k} ${c.plus?'plus':''} r-${c.r}`
   if(action==='read')return `<div class="${cls}">${face}</div>`
   const off=(action==='play'&&c.c>energy)||(action==='buy'&&note.includes('sold'))
   return `<button class="${cls}" data-action="${action}" data-index="${i}" ${off?'disabled':''}>${face}</button>`
 }
 function unit(name,asset,value,max,status,notes=[]){
-  const o=(beasts[asset]||[])[4]||{},pic=beasts[asset]?artOf(asset):asset
-  return `<div class="unit ${enemies.includes(asset)?"stage"+stage:""} ${['wolf','dragon'].includes(pic)?'wide':''} ${o.elder?'elder':''}"><div class="seal">${status}</div><img src="assets/${pic}.webp" alt="">${name} · ${value}/${max}<meter min="0" max="${max}" value="${value}"></meter><span class="notes">${notes.filter(Boolean).join(' · ')||'&nbsp;'}</span></div>`
+  return `<div class="unit"><div class="seal">${status}</div><img src="assets/${asset}.webp" alt="">${name} · ${value}/${max}<meter min="0" max="${max}" value="${value}"></meter><span class="notes">${notes.filter(Boolean).join(' · ')||'&nbsp;'}</span></div>`
+}
+const icon=(name,label)=>`<span class="kw"><span class="combat-icon ${name}" aria-hidden="true"></span>${label}</span>`
+// With one enemy the card simply plays. With several, each enemy is a button that sets the target.
+function foeUnit(e,i){
+  const pic=artOf(e.id),many=alive().length>1,[label,n]=intentOf(e),guard=guardFor(e)
+  const seal=(foes.length>1?(i+1)+' · ':'')+label+(n?' · '+swingOf(e):'')
+  const notes=[e.armor&&e.armor+' armor',e.burn&&e.burn+' burn',e.frost&&e.frost+' frost',e.mark&&e.mark+' Mark',guard&&icon('protect','Protected'),e.raised&&foes.some(f=>f!==e&&f.hp>0)&&icon('protect','Pavise up')]
+  const body=`<div class="seal">${seal}</div><img src="assets/${pic}.webp" alt="">${e.name} · ${Math.max(0,e.hp)}/${e.max}<meter min="0" max="${e.max}" value="${Math.max(0,e.hp)}"></meter><span class="notes">${notes.filter(Boolean).join(' · ')||'&nbsp;'}</span>`
+  const cls=`unit foe stage${stage} ${['wolf','dragon'].includes(pic)?'wide':''} ${e.o.elder?'elder':''} ${e.hp<=0?'fallen':''}`
+  if(foes.length<2)return `<div class="${cls}">${body}</div>`
+  if(e.hp<=0)return `<div class="${cls}" aria-label="${e.name}, defeated">${body}</div>`
+  const aimed=e===T
+  return `<button class="${cls} ${aimed?'aimed':''}" data-action="target" data-index="${i}" aria-pressed="${aimed}" aria-label="Target ${e.name}">${aimed&&many?`<span class="aim">${icon('target','Target')}</span>`:''}${body}</button>`
+}
+function aimAt(i){
+  const e=foes[i]
+  if(phase!=='battle'||resolving||!e||e.hp<=0)return
+  T=e;render()
+  main.querySelector(`[data-action="target"][data-index="${i}"]`)?.focus()
 }
 function render(){
   const powers={fortress:'Fortress',vow:'Vow',shirt:'Hair Shirt',bloodvow:'Blood Vow',everburn:'Everburn',font:'Mana Font',permafrost:'Permafrost',cuts:'Thousand Cuts',cutpurse:'Cutpurse',hunter:'Hunter’s Eye'}
   const mine=[valor&&valor+' Valor',(echo||mirror)&&'Echo ×'+(echo+(mirror?1:0)),nextEnergy&&'+'+nextEnergy+' energy next turn',...Object.keys(powers).filter(k=>P[k]).map(k=>powers[k])]
-  const theirs=[armor&&armor+' armor',burn&&burn+' burn',frost&&frost+' frost',mark&&mark+' Mark']
+  retarget()
+  const team=foes.length>1
+  const incoming=alive().reduce((a,e)=>a+swingOf(e),0),through=Math.max(0,incoming-block)
+  const forecast=team?`<div class="forecast">Enemies will deal ${incoming}${block?` · your block stops ${Math.min(block,incoming)}`:''} · you take ${through}</div>`:''
   main.innerHTML=`${bar()}
-  <section class="arena paper row">${unit(hero[0],hero[0].toLowerCase(),hp,maxHP,block+' block',mine)}${unit(foe[0],opponent,life,foe[1],intent()[0]+(intent()[1]?' · '+attack():''),theirs)}</section>
-  <div class="row"><strong>${energy}/${turnEnergy} energy</strong><span>Turn ${turn} · Draw ${pile.length} · Discard ${discard.length}</span><button class="action" data-action="end">End turn</button></div>
+  <section class="arena paper row ${team?'team':''}">${unit(hero[0],hero[0].toLowerCase(),hp,maxHP,block+' block',mine)}<div class="foes">${foes.map(foeUnit).join('')}</div></section>
+  ${forecast}<div class="row"><strong>${energy}/${turnEnergy} energy</strong><span>Turn ${turn} · Draw ${pile.length} · Discard ${discard.length}</span><button class="action" data-action="end">End turn</button></div>
   <div id="log" aria-live="polite">${log}</div><div class="hand">${hand.map((id,i)=>card(id,i)).join('')||'End your turn to draw more cards.'}</div>`
 }
 function inspect(){
@@ -442,14 +529,14 @@ function win(){
 function rewards(){
   const coins=node.reward
   if(stage===2&&act===2)return finish(true)
-  if(stage===2)return node.claimed?draft('The queen’s hoard','boss'):treasure('boss',`${foe?foe[0]:'The queen'} falls · +${coins} gold`)
+  if(stage===2)return node.claimed?draft('The queen’s hoard','boss'):treasure('boss',`${foes[0]?foes[0].name:'The queen'} falls · +${coins} gold`)
   if(stage===1)return node.claimed?draft('Elite defeated','elite'):treasure('elite',`Elite defeated · +${coins} gold`)
-  draft(`${foe?foe[0]:'Victory'} · +${coins} gold`,'duel')
+  draft(`${foes.length?groups[node.enemy]?groups[node.enemy].name+' cleared':foes[0].name+' defeated':'Victory'} · +${coins} gold`,'duel')
 }
 function finish(won){
   phase='finished';clearSave()
   if(won)unlock(heroIndex,asc+1)
-  main.innerHTML=`<small>❦ Gutenberg’s Fable ❦</small><h1>${won?'The manuscript is yours':'Your tale ends here'}</h1>${won?scene('victory'):`<img style="height:30vh" src="assets/${artOf(opponent||'dragon')}.webp" alt="">`}<p>${hero[0]}${asc?' · Ascension '+asc:''} · Act ${acts[act-1].numeral} · ${battles} victories · ${owned.length} relic${owned.length===1?'':'s'}</p>${won&&asc<10?`<p>Ascension ${asc+1} is now open for the ${hero[0]}.</p>`:''}<button class="action" data-action="menu">Begin another tale</button>`
+  main.innerHTML=`<small>❦ Gutenberg’s Fable ❦</small><h1>${won?'The manuscript is yours':'Your tale ends here'}</h1>${won?scene('victory'):`<img style="height:30vh" src="assets/${artOf((foes.find(e=>e.hp>0)||foes[0]||{id:'dragon'}).id)}.webp" alt="">`}<p>${hero[0]}${asc?' · Ascension '+asc:''} · Act ${acts[act-1].numeral} · ${battles} victories · ${owned.length} relic${owned.length===1?'':'s'}</p>${won&&asc<10?`<p>Ascension ${asc+1} is now open for the ${hero[0]}.</p>`:''}<button class="action" data-action="menu">Begin another tale</button>`
 }
 
 // Each relic: name, rules, owner (hero index, -1 shared), strategy, key. Relics 0-8 follow relics.webp.
@@ -491,9 +578,9 @@ const sites={
  shop:[0,'Merchant','Spend gold on cards, relics and erasures.','wayside'],
  event:[1,'Wayside','Something waits on the road.','wayside']
 }
-function placeName(n){return n.enemy?beasts[n.enemy][0]:sites[n.type][1]}
+function placeName(n){return n.enemy?(groups[n.enemy]?groups[n.enemy].name:beasts[n.enemy][0]):sites[n.type][1]}
 function landmark(type,id){
- const pic=id&&artOf(id),o=id&&beasts[id][4]||{}
+ const pic=id&&artOf(id),o=id&&!groups[id]&&beasts[id][4]||{}
  if(id&&!['wolf','axeman','dragon'].includes(pic))
    return `<span class="portraitPin ${type} ${o.elder?'elder':''}" aria-hidden="true"><img src="assets/${pic}.webp" alt=""></span>`
  const [cell,,,sheet]=sites[type]
@@ -830,7 +917,7 @@ function pickAsc(h,step){const a=store.get(ASC)||{};a.pick=a.pick||{};a.pick[h]=
 // A single listener also handles controls created after a screen change.
 const actions = new Map(Object.entries({
   menu, archive, bestiary, start, play, take, visit, claim, forget, gild, buy, choose, resume,
-  pick: picked, end: endTurn, deck: inspect, buyrelic: buyRelic, erasebuy: eraseBuy,
+  pick: picked, target: aimAt, end: endTurn, deck: inspect, buyrelic: buyRelic, erasebuy: eraseBuy,
   pickskip: () => { if (phase==='pick') { phase='busy'; picking.back() } },
   leave: () => phase==='shop' && chart(),
   onward: () => ['act','event-done'].includes(phase) && chart(),
@@ -846,6 +933,13 @@ document.addEventListener('click', event => {
   if (!button || button.disabled || (resolving && !modal.open)) return
   const run = actions.get(button.dataset.action)
   if (run) run(Number(button.dataset.index))
+})
+// Arrow keys move the target between living enemies.
+document.addEventListener('keydown', event => {
+  if (phase!=='battle' || resolving || modal.open || alive().length<2 || !['ArrowLeft','ArrowRight'].includes(event.key)) return
+  const living=alive(),k=living.indexOf(retarget())
+  aimAt(foes.indexOf(living[(k+(event.key==='ArrowRight'?1:living.length-1))%living.length]))
+  event.preventDefault()
 })
 main.querySelector('.cover nav').hidden = false
 main.querySelector('#startup').remove()
