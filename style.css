@@ -400,3 +400,33 @@ dialog .vignette.fair{width:clamp(100px,18vh,150px)}
 @media(max-width:720px){.books{gap:6px}.book{max-width:31%}.book .card{width:100%}.book .action{font-size:13px;padding:6px 8px}.bout img{width:48px;height:48px}.prize-art{width:32px}}
 .choices.column .route.fork-choice{display:flex;align-items:center;gap:12px}
 .fork-choice .landmark,.fork-choice .portraitPin{width:50px}
+/* The Book of Deeds: seals, the wardrobe and the bestiary collection */
+.seal-art{display:inline-block;flex:none;aspect-ratio:1;width:52px;background:#f7e6be url(assets/expansion/honours.webp) no-repeat;background-size:300% 300%;border-radius:50%;border:2px solid #a67b43}
+.vignette.deeds{background-image:url(assets/expansion/chronicle-scenes.webp);background-size:200% 200%}
+dialog .vignette.deeds{width:clamp(100px,18vh,150px)}
+.seals{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin:12px 0;text-align:left}
+.seal-entry{display:flex;gap:10px;align-items:center;padding:6px;border:1px solid #c9a46a;border-radius:6px;background:#fff6df;color:#3b2214}
+.seal-entry .how{font-size:13px;color:#6b4a2a}
+.seal-entry.locked .seal-art{filter:grayscale(1) contrast(.8);opacity:.45}
+.seal-entry.locked b{color:#6b5a4a}
+.deeds-sum{font-size:17px}
+.deeds-local{font-size:13px;font-style:italic;color:#6b4a2a}
+.deeds-next p{margin:4px 0;text-align:left}
+.looks{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:6px 0 14px}
+.look{display:flex;flex-direction:column;align-items:center;gap:4px;width:150px;padding:6px;border:1px solid #c9a46a;border-radius:6px;background:#fff6df;color:#3b2214;font-size:13px;text-align:center}
+.look img{width:120px;height:120px;object-fit:contain;object-position:50% 100%}
+.look.locked img{filter:grayscale(1) brightness(.6);opacity:.5}
+.look.worn{box-shadow:0 0 0 3px #ffc143,0 0 0 5px #85351a}
+.look .how{font-size:12px;color:#6b4a2a}
+.look .state{font-size:12px;font-style:italic;color:#2f6b3a}
+.look .action{font-size:13px;padding:5px 8px}
+.collect.unseen img{filter:brightness(0) opacity(.3)}
+.collect.unseen b{color:#6b5a4a}
+.shelf button{min-width:72px}
+.honours{max-width:560px;margin:14px auto;padding:10px;border:1px solid #a88a55;background:#081b1dcc;color:#ffeac1}
+.honours .seals{grid-template-columns:1fr}
+.result-line{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.result-hero{height:72px;width:72px;object-fit:contain;object-position:50% 100%}
+@media(max-width:720px){.look{width:31%;padding:4px;font-size:11px}.look img{width:100%;height:auto;aspect-ratio:1}.look .action{font-size:11px;padding:4px}.seals{grid-template-columns:1fr}}
+.shelf button{background:#fff6df;color:#5a2a14;border:1px solid #a67b43}
+.shelf button[aria-pressed="true"]{background:#8f261d;color:#fff4dc;box-shadow:0 0 0 2px #ffc143}
