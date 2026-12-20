@@ -4,13 +4,14 @@ Open index.html in a browser. No server, account, or installation required. Choo
 
 A run crosses three acts. Act I, the King’s Road, ends with one of three bosses: Redwing, Queen of the Eyrie, the Black Knight or the Court Jester. Act II, the Crown Road, has older, meaner versions of the same beasts and ends with the Crown Eater or the False Saint. Act III, the Last Scriptorium, is a six-day finale that ends with the Author. Each act rolls its boss once when its map is drawn, and the map shows the boss's emblem, name and a tactical hint from day one. Between acts you recover half your missing HP. Only defeating the Author wins the run and opens the next ascension level.
 
-Choose a gold-rimmed stop at the bottom and travel upward. In Acts I and II each row has three lanes until the boss. Straight roads preserve access to each lane, and random diagonal forks let you change course. Sites shuffle within each row. Day four always grants a relic. Day five of Act I and day six of Act II each hold a Printing House.
+Choose a gold-rimmed stop at the bottom and travel upward. In Acts I and II each row has three lanes until the boss. Straight roads preserve access to each lane, and random diagonal forks let you change course. Sites shuffle within each row. Day four always grants a relic. Day five of Act I and day six of Act II each hold a Printing House. The Alchemist stands on day two of Act I and day five of Act II, and the Cursed Abbey on day three of Act I and day one of Act II.
 
 - Duels pay gold and a card draft. Elites also guard relics. Bosses pay a relic and a draft of rare cards.
 - Scribes offer a free draft. Abbey monks heal 14 HP, erase a card, or illuminate one.
 - Merchants sell cards, relics and one erasure for gold. One card is always on sale.
 - Wayside stops hold short stories with choices. Each one appears at most once per run.
 - A Printing House prints a copy of a card or writes a margin note on one.
+- The Alchemist gives a free potion and sells one more. The Cursed Abbey trades a relic for a curse, or lifts a curse.
 - At a vault, choose a run-long relic. Open Relics during combat to review your bonuses.
 - Play cards using energy. Block expires each turn. Burn triggers before the enemy attacks and then decays by one. The Holy Grail leaves the deck for the rest of the fight after use.
 
@@ -172,6 +173,43 @@ The shipped values: Needlepoint 9 damage (from 8), Watch Goose 6 block (from 5),
 
 The press prices and notes are the brief's. Over 300 full runs per hero, a simulated player that picks editions and press jobs at random wins 38%, 26% and 34% of runs as the Knight, Wizard and Thief. One that always gilds and walks past the press, which now stands where a wayside stop used to, wins 33%, 25% and 24%. Copies and notes help, but they don't dominate a run.
 
+## Potions and the Cursed Abbey
+
+### The Alchemist and the potion belt
+
+Each run starts with a belt of two empty slots, and older saves load with an empty belt. The Alchemist replaces a battle on day 2 of the King’s Road and day 5 of the Crown Road. Maps rolled before this change keep their battles. She rolls three different bottles once per stop. One bottle is a free sample, and you may buy one other for 30 gold. You can also leave with nothing. Each bottle opens an inspection with its effect and your belt before and after. With a full belt you choose which bottle to replace, or go back without losing anything. The stock, what you took, your gold and your belt are saved together. She isn't a merchant, so the Crown Key isn't used.
+
+In a fight, the belt sits beside the hero ability. Tap a bottle to inspect it before using it. You can use one potion per turn, for no energy. It never counts as playing a card and is separate from the hero ability. Bottles that can't help are disabled and say why, and the controls lock while an animation plays. A bottle stays in the belt across fights and acts until you use or replace it. A fight restarted from a save comes back with the belt you had before it. Winning saves the belt as it is.
+
+| Bottle | Effect |
+| --- | --- |
+| Rose Cordial | Heal up to 9 HP. Disabled at full health. Against the False Saint, the preview shows how much it adds to Poisoned Grace. |
+| Midnight Tonic | Gain 2 energy this turn. |
+| Basilisk Venom | Deal 12 damage to the enemy you choose, ignoring armor and a raised pavise. It's a single hit with no attack bonuses, and a kill is handled like any other. |
+| Amber Ward | Gain 12 block. Bastion Bracer doesn't add to it. Damage it absorbs earns the Knight Resolve. |
+| Frostwater | Apply 3 frost to every enemy. The Rime Locket counts each one. |
+| Featherwine | Draw up to 3 cards, within the hand limit. Disabled with a full hand or nothing to draw. |
+
+### The Cursed Abbey
+
+The Cursed Abbey replaces a battle on day 3 of the King’s Road and day 1 of the Crown Road. On the first visit the monk rolls two bargains from relics you don't own, and they are saved. Each shows the relic and its curse in full. You can take one relic with its curse, leave, or, if you already carry a curse, have one lifted for free instead. The relic stays when its curse is lifted. A visit resolves once. These relics never appear in vaults, rewards or the merchant, and no relic is ever owned twice. They are added after every existing relic, so saved relic numbers keep their meaning.
+
+| Relic | Benefit | Curse | Penalty the first time it is drawn in a fight |
+| --- | --- | --- | --- |
+| Courier’s Spur | Gain 1 energy on turns 2 and 3. | Shackles | Lose up to 4 block. |
+| Silver Supper | At the end of turn 2, if you are alive, heal 3 HP. | Hunger | Lose 2 HP, never below 1. |
+| Watchful Codex | Draw 1 extra card on even turns. | Bookworm | Lose 1 gold, never below 0. |
+
+Curses take a draw, can't be played and are discarded like any other card. Each one's penalty fires once per fight, even if Featherwine or another draw brings it back, and the card shows when it is spent. Hunger is a direct loss: it doesn't feed Blood Vow, Bleeding Heart, Crown of Thorns or the HP-lost count. Turn draws keep the hand limit and the Jester's Last Laugh slot. The Author's Redaction marks the leftmost card that isn't a curse, and marks nothing if only curses are in hand. An abbey's or the merchant's erasure removes a curse. Curses never appear in drafts or the merchant, and can't be illuminated, edited, printed, annotated or copied by the Mirror Pool.
+
+### Potion and bargain balance
+
+The prices and values in assets/expansion/alchemist.md are unchanged. In full runs at ascension 0, 150 to 450 per hero and setting, the simulated player won about 35% of runs on average when it ignored both new stops. With a simple potion habit (heal when low, guard a big hit, finish an enemy, otherwise use them in elite and boss fights) it won about 36%, so potions are a modest help.
+
+Taking a bargain at every Cursed Abbey and never removing the curse cost 7 to 10 points. Erasing the curse at the next abbey brought the cost down to about 1 point for Watchful Codex and 4 each for Courier’s Spur and Silver Supper. Stronger relics (Courier’s Spur on turns 1 to 3, Silver Supper healing 7, the Codex also drawing on turn 1) didn't change those results beyond the noise. The dead draw decides a bargain, not the relic, so the brief's numbers stay. A bargain is worth taking when its relic fits the deck and there is an abbey or merchant ahead to remove the curse.
+
+Replacing four battles with these stops also makes runs easier. With the same simulated player, ignoring both new stops wins about 35% of runs, against 27% measured before this change, most likely because those early fights cost more HP than their gold and card were worth.
+
 ## Ascension
 
 Win a run to open the next ascension level for that hero, up to 10. Each level adds one rule on top of every level below it: tougher elites and bosses, harder-hitting duel foes, smaller heals, less gold, higher prices and no rest between acts. Pick the level under the hero on the hero screen.
@@ -186,7 +224,7 @@ The card and relic illustrations use row-major CSS sprite sheets. The original c
 
 ## Card art
 
-Use one legible action per miniature. Keep the flat profile, sparse brown pen lines and muted pigment of the manuscript drawings. Reserve lettering, energy costs and effects for HTML. Check grips, limbs, figure silhouettes and sheet edges at phone size before committing a new card. Run `python build.py` from this directory to export the standalone game one directory up. It also embeds the expansion images the game uses: the Guard Post, Crypt, Court and boss fighters, combat.webp, crypt-court.webp, three-challengers.webp, hero-arts.webp (the ability tiles, one row per hero), manuscript.webp (the hero emblems in its top row), the Act III fighters with scriptorium-map.webp, scriptorium-scenes.webp and scriptorium-icons.webp, and the Printing House sheets press-cards.webp, press-notes.webp, press-scenes.webp and locations.webp.
+Use one legible action per miniature. Keep the flat profile, sparse brown pen lines and muted pigment of the manuscript drawings. Reserve lettering, energy costs and effects for HTML. Check grips, limbs, figure silhouettes and sheet edges at phone size before committing a new card. Run `python build.py` from this directory to export the standalone game one directory up. It also embeds the expansion images the game uses: the Guard Post, Crypt, Court and boss fighters, combat.webp, crypt-court.webp, three-challengers.webp, hero-arts.webp (the ability tiles, one row per hero), manuscript.webp (the hero emblems in its top row), the Act III fighters with scriptorium-map.webp, scriptorium-scenes.webp and scriptorium-icons.webp, and the Printing House sheets press-cards.webp, press-notes.webp, press-scenes.webp and locations.webp, and abbey-items.webp, abbey-scenes.webp and chronicle.webp for potions, curses and the two new stops.
 
 The 36 strategy cards use six sheets, assets/strategies1.webp to strategies6.webp, each 1536 × 1024 with a 3 × 2 grid read left to right, the same layout as marginalia.webp. The `plates` array in game.js lists which card sits in each cell. Replace a sheet with a new painting in the same layout to restyle its six cards without touching the code.
 

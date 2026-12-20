@@ -190,13 +190,77 @@ async function useArt(k){
   const r=opt.run()||{}
   const t=r.t||aim
   const parts=[r.dealt&&r.dealt+' damage to '+t.name,block>was.block&&'+'+(block-was.block)+' block',t.burn>statusWas[0]&&t===aim&&'+'+(t.burn-statusWas[0])+' burn',t.frost>statusWas[1]&&t===aim&&'+'+(t.frost-statusWas[1])+' frost',hand.length>was.cards&&'+1 card']
-  log=opt.name+' · '+parts.filter(Boolean).join(' · ')+fallNote
+  log=opt.name+' · '+parts.filter(Boolean).join(' · ')+fallNote+takeSting()
   fx={uid:t.uid,swing:0}
   await resolveMove(opt.mv,r.dealt||0,Math.max(0,block-was.block),0,0)
   if(!alive().length)return win()
   retarget();render()
 }
 const liveMinions=()=>alive().filter(e=>e.o.vanish).length
+// Potions in combat: one per player turn, no energy, never a card play and separate from the hero ability.
+// Each one is inspected first; the dialog shows its real target and what changes.
+function bottleWhy(k){
+  if(phase!=='battle'||resolving||!myTurn)return 'Only on your turn.'
+  if(sipped)return 'You have already used a potion this turn.'
+  if(k==='rose'&&hp>=maxHP)return 'You are at full health.'
+  if(k==='wine'&&hand.length>=10)return 'Your hand is full.'
+  if(k==='wine'&&!pile.length&&!discard.length)return 'No cards left to draw.'
+  return ''
+}
+// What the forecast would say with extra block or less incoming damage.
+function takeAfter(extraBlock=0,frost=0){
+  const burnsOut=e=>e.burn&&e.burn+(has(1)?2:0)>=e.hp
+  const inc=alive().reduce((a,e)=>a+(burnsOut(e)?0:Math.max(0,swingOf(e)-(intentOf(e)[1]?frost:0))),0)
+  return Math.max(0,inc-block-extraBlock)
+}
+function bottlePreview(k,t){
+  if(k==='rose'){
+    const got=Math.min(9,maxHP-hp),saint=graceOpen&&foes.find(f=>f.o.saint&&f.hp>0)
+    return `HP ${hp} → ${hp+got}`+(saint&&got?` · Poisoned Grace ${swingOf(saint)} → ${swingOf(saint)+Math.min(10,saint.penalty+2*got)-saint.penalty}`:'')
+  }
+  if(k==='tonic')return `Energy ${energy} → ${energy+2}`
+  if(k==='venom')return `12 damage to ${t.name}: HP ${Math.max(0,t.hp)} → ${Math.max(0,t.hp-12)}${t.hp<=12?' (defeats it)':''}`
+  if(k==='amber')return `Block ${block} → ${block+12} · you take ${takeAfter()} → ${takeAfter(12)}`
+  if(k==='frost')return alive().map(e=>{const [label,n]=intentOf(e);return n?`${e.name}: ${label} ${swingOf(e)} → ${Math.max(0,swingOf(e)-3)}`:`${e.name}: +3 frost`}).join(' · ')+` · you take ${takeAfter()} → ${takeAfter(0,3)}`
+  if(k==='wine'){const n=Math.min(3,10-hand.length,pile.length+discard.length);return `Draw ${n} card${n===1?'':'s'}: hand ${hand.length} → ${hand.length+n}`}
+}
+function beltControl(){
+  return `<div class="belt" role="group" aria-label="Potion belt">`+belt.map((k,s)=>k?
+    `<button class="slot" data-action="sip" data-index="${s}" ${sipped?'disabled':''} aria-label="${bottles[k][0]}. ${bottles[k][3]} ${sipped?'You have used a potion this turn.':'Inspect it before drinking.'}">${bottleIcon(k)}<span class="slot-name">${bottles[k][0]}</span></button>`:
+    `<span class="slot empty" role="img" aria-label="Empty belt slot"><span class="slot-name">Empty</span></span>`).join('')+'</div>'
+}
+function inspectBottle(s){
+  const k=belt[s]
+  if(!k||phase!=='battle'||resolving)return
+  const why=bottleWhy(k),many=alive().length>1
+  // Venom asks for its target when there is more than one enemy; every other bottle has one button.
+  // Enemies with the same name are told apart by their number in the turn order, as on their intent seals.
+  const twin=e=>alive().filter(f=>f.name===e.name).length>1?' '+(alive().indexOf(e)+1):''
+  const uses=k==='venom'?alive().map(e=>[foes.indexOf(e),`Throw at ${e.name}${twin(e)}`,bottlePreview(k,e)]):[[-1,'Drink it',bottlePreview(k,retarget())]]
+  show(`<div class="vignette abbey" aria-hidden="true" style="background-position:100% 0"></div><h2>${bottleIcon(k,'big')} ${bottles[k][0]}</h2><p>${bottles[k][3]} It takes no energy and doesn’t count as playing a card. One potion each turn.</p>`+
+    (why?`<p><i>${why}</i></p>`:'')+`<div class="choices column">`+uses.map(([t,label,pre])=>`<button class="route" data-action="drink" data-index="${s*10+t+1}" ${why?'disabled':''}><span><b>${label}</b><br>${pre}</span></button>`).join('')+
+    `</div><button class="action" data-action="close">Cancel</button>`)
+}
+async function drink(code){
+  const s=Math.floor(code/10),t=code%10-1,k=belt[s]
+  if(!k||bottleWhy(k))return
+  if(modal.open)modal.close()
+  sipped=true;belt[s]=null;fallNote=''
+  const was={block,hp,energy,cards:hand.length},aim=t>=0&&foes[t]&&foes[t].hp>0?foes[t]:retarget()
+  let dealt=0,move='heal',text=''
+  if(k==='rose'){heal(9);text=`+${hp-was.hp} HP`}
+  if(k==='tonic'){energy+=2;move='oath';text='+2 energy'}
+  // A single 12-damage hit on the chosen enemy: no armor, no pavise, no attack bonuses. Falls are handled as usual.
+  if(k==='venom'){const before=Math.max(0,aim.hp),keep=T;T=aim;piercing=true;pierce(12);piercing=false;T=keep.hp>0?keep:aim;dealt=before-Math.max(0,aim.hp);move='ink';text=`${dealt} damage to ${aim.name}`}
+  if(k==='amber'){block+=12;move='shield';text='+12 block'}
+  if(k==='frost'){for(const e of alive())addFrost(3,e);move='moon';text='+3 frost on every enemy'}
+  if(k==='wine'){drawN(3);move='dodge';text=`+${hand.length-was.cards} cards`}
+  log=bottles[k][0]+' · '+text+fallNote+takeSting()
+  fx={uid:aim.uid,swing:0}
+  await resolveMove(move,dealt,Math.max(0,block-was.block),Math.max(0,hp-was.hp))
+  if(!alive().length)return win()
+  retarget();render()
+}
 // Act III materials, one chosen on day 4 for the final battle: name, cell in scriptorium-icons.webp, effect.
 const materials={
  leaf:['Gold Leaf','0% 100%','Start the final battle with 12 block.'],
@@ -316,7 +380,12 @@ const cards={
   tithe:K('Tithe',1,'skill',-1,'bestiary','u','Gain 4 block. Draw 2 cards.',()=>{gain(4);drawN(2)},{mv:'oath',up:U('Gain 7 block. Draw 2 cards.',()=>{gain(7);drawN(2)})}),
   swoop:K('Red Dive',3,'atk',-1,'bestiary','r','Deal 29 damage.',()=>hit(29),{mv:'dive',up:U('Deal 38 damage.',()=>hit(38))}),
   // The Court Jester's temporary card. Never enters the deck, can't be upgraded or copied, ignores Echo.
-  laugh:K('Last Laugh',1,'atk',-1,'wager','b','Deal 6 damage to the Jester and cancel his +9 wager. Gone at the end of the turn.',()=>{const j=foes.find(f=>f.o.jester&&f.hp>0);if(j){T=j;hit(6);if(intentOf(j)[0]==='Fool’s Wager')j.intent=[j.intent[0],j.intent[1]-9,j.intent[2]]}},{tok:1,laugh:1,mv:'knife'})
+  laugh:K('Last Laugh',1,'atk',-1,'wager','b','Deal 6 damage to the Jester and cancel his +9 wager. Gone at the end of the turn.',()=>{const j=foes.find(f=>f.o.jester&&f.hp>0);if(j){T=j;hit(6);if(intentOf(j)[0]==='Fool’s Wager')j.intent=[j.intent[0],j.intent[1]-9,j.intent[2]]}},{tok:1,laugh:1,mv:'knife'}),
+  // Curses from the Cursed Abbey. They take a draw, can't be played and discard as usual.
+  // The first time each one is drawn in a fight it costs something (see sting). art: cell in abbey-items.webp.
+  shackles:K('Shackles',0,'curse',-1,'curse','b','Unplayable. The first time you draw it in a fight, lose up to 4 block.',()=>{},{curse:1,art:'0% 50%'}),
+  hunger:K('Hunger',0,'curse',-1,'curse','b','Unplayable. The first time you draw it in a fight, lose 2 HP, never below 1.',()=>{},{curse:1,art:'50% 50%'}),
+  bookworm:K('Bookworm',0,'curse',-1,'curse','b','Unplayable. The first time you draw it in a fight, lose 1 gold.',()=>{},{curse:1,art:'100% 50%'})
 }
 // Deck IDs. A plain ID is the printed card. + marks the gilded upgrade and * the alternate edition (starter types).
 // A margin note adds @, the note and a serial that makes that physical copy unique: cut*@shell3.
@@ -339,7 +408,8 @@ const nextSerial=()=>1+Math.max(0,...deck.map(id=>parseId(id).serial))
 const annotate=(id,note)=>plainCopy(id)+'@'+note+nextSerial()
 // An exact copy (the Mirror Pool) keeps the note as a new physical copy with its own serial.
 const exactCopy=id=>{const p=parseId(id);return p.note?annotate(id,p.note):id}
-const pressable=id=>!cd(id).tok
+// The press never copies or annotates temporary cards or curses.
+const pressable=id=>!cd(id).tok&&!cd(id).curse
 // Margin notes: name, cell in press-notes.webp, rules. Each fires once per fight, on the first manual play of its copy.
 const notes={
  rose:['Rose','0% 0%','Deal 3 damage to the enemy this card struck, if it still stands.'],
@@ -350,6 +420,38 @@ const notes={
  grapes:['Grapes','100% 100%','Heal 2 HP.']
 }
 let inked=new Set()
+// Curse penalties: each curse copy stings once per fight, on its first draw. stingNote collects the log line.
+let stung=new Set(),stingNote=''
+function sting(id){
+  const c=cd(id)
+  if(!c.curse||stung.has(id))return
+  stung.add(id)
+  const k=baseId(id)
+  // Direct losses: no attack, damage or hero triggers (Blood Vow, Bleeding Heart, Crown of Thorns).
+  if(k==='shackles'){const b=Math.min(4,block);block-=b;stingNote+=` Shackles: −${b} block.`}
+  if(k==='hunger'){const l=Math.min(2,Math.max(0,hp-1));hp-=l;stingNote+=` Hunger: −${l} HP.`}
+  if(k==='bookworm'){const g=Math.min(1,gold);gold-=g;stingNote+=` Bookworm: −${g} gold.`}
+}
+const takeSting=()=>{const t=stingNote;stingNote='';return t}
+function curseLine(id){
+  if(!cd(id).curse||phase!=='battle')return ''
+  return `<span class="curse-state ${stung.has(id)?'used':''}">${stung.has(id)?'Penalty spent this fight':'Penalty on first draw'}</span>`
+}
+// Potions: name, sheet, cell, rules. Rose Cordial, Midnight Tonic and Basilisk Venom are the bottom row of chronicle.webp,
+// Amber Ward, Frostwater and Featherwine the top row of abbey-items.webp.
+const bottles={
+ rose:['Rose Cordial','chronicle','0% 100%','Heal up to 9 HP.'],
+ tonic:['Midnight Tonic','chronicle','50% 100%','Gain 2 energy this turn.'],
+ venom:['Basilisk Venom','chronicle','100% 100%','Deal 12 damage to one enemy, ignoring armor and a raised pavise.'],
+ amber:['Amber Ward','abbey','0% 0%','Gain 12 block.'],
+ frost:['Frostwater','abbey','50% 0%','Apply 3 frost to every enemy.'],
+ wine:['Featherwine','abbey','100% 0%','Draw up to 3 cards.']
+}
+// The belt: two slots kept with the run. sipped: a potion was used this player turn.
+let belt=[null,null],sipped=false
+// Cursed Abbey relic numbers in one place: Courier's Spur turns, Silver Supper healing, Watchful Codex turns.
+const bargainNums={spur:[2,3],supper:3,codex:t=>t%2===0}
+const bottleIcon=(k,cls='')=>`<span class="bottle-art ${bottles[k][1]} ${cls}" aria-hidden="true" style="background-position:${bottles[k][2]}"></span>`
 // Runs after the whole play, before victory. Never from Echo, the Mirror, discards, Sly or hero abilities, which don't come through here.
 function readNote(id,c,struck){
   if(!c.note||inked.has(id)||hp<=0)return ''
@@ -391,7 +493,7 @@ function show(html){
   if(!modal.open)modal.showModal()
   modal.scrollTop=0
 }
-document.querySelector('#help').onclick=()=>show('<h2>How to play</h2><p>Choose a hero and follow the gold-rimmed stops up the map to defeat the guardian of the King’s Road, take the Crown Road to its master, then climb to the Last Scriptorium, where the Author waits. The map shows which boss waits at the end of each road. Tap a card to play it. The red tab shows its energy cost. You get 3 energy each turn.</p><p>Check the enemy’s next attack. Block absorbs damage for one turn. Burn hurts the enemy before it attacks, then drops by 1.</p><p>End your turn to discard your hand and draw five more. The discard pile reshuffles when needed. Win a duel for gold and a card. Elites also grant relics. Visit abbeys to heal, erase a card or illuminate one. Vaults offer relics and scribes offer free cards. Merchants sell cards, relics and erasures for gold, and wayside stops hold small stories with choices. Your run saves after every stop, so you can close the page and continue later.</p><p>When more than one enemy appears, tap an enemy, or Tab to it and press Enter, to aim your attacks. Arrow keys switch targets. A raised pavise sends attacks on the guard’s allies to the guard; Pierce gets past it and Cleave hits every enemy.</p><p>Each hero has an ability beside their portrait, used once per turn at no energy cost: the Knight spends Resolve earned by blocking blows, the Wizard casts a spell woven from two schools of magic, and the Thief spends the Combo built by playing cards. Tap it to see the choices.</p><p>Each enemy shows its intent for the turn; a Bone Cantor spends a turn raising its fallen Levy unless you stop it, the Rat King’s court flees when he falls, and the Mad Illuminator’s imps dissolve with him. On a Redaction turn the Author marks the leftmost card in your hand: play it that turn or it is sealed until his next turn ends. Before the final battle you take one material: Gold Leaf, Scarlet Ink or Binder’s Shears.</p><p>Each starting card has two illuminated editions: the gilded card or an alternate edition with its own rules. A Printing House on the King’s Road and the Crown Road prints a copy of a card for 65 gold or writes a margin note on one for 35. A note works on that copy’s first play in each fight.</p><p>Each hero drafts only their own cards, built around three strategies. Mix them: the strongest decks join two together.</p>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'.</b> '+v+'</p>').join(''))
+document.querySelector('#help').onclick=()=>show('<h2>How to play</h2><p>Choose a hero and follow the gold-rimmed stops up the map to defeat the guardian of the King’s Road, take the Crown Road to its master, then climb to the Last Scriptorium, where the Author waits. The map shows which boss waits at the end of each road. Tap a card to play it. The red tab shows its energy cost. You get 3 energy each turn.</p><p>Check the enemy’s next attack. Block absorbs damage for one turn. Burn hurts the enemy before it attacks, then drops by 1.</p><p>End your turn to discard your hand and draw five more. The discard pile reshuffles when needed. Win a duel for gold and a card. Elites also grant relics. Visit abbeys to heal, erase a card or illuminate one. Vaults offer relics and scribes offer free cards. Merchants sell cards, relics and erasures for gold, and wayside stops hold small stories with choices. Your run saves after every stop, so you can close the page and continue later.</p><p>When more than one enemy appears, tap an enemy, or Tab to it and press Enter, to aim your attacks. Arrow keys switch targets. A raised pavise sends attacks on the guard’s allies to the guard; Pierce gets past it and Cleave hits every enemy.</p><p>Each hero has an ability beside their portrait, used once per turn at no energy cost: the Knight spends Resolve earned by blocking blows, the Wizard casts a spell woven from two schools of magic, and the Thief spends the Combo built by playing cards. Tap it to see the choices.</p><p>Each enemy shows its intent for the turn; a Bone Cantor spends a turn raising its fallen Levy unless you stop it, the Rat King’s court flees when he falls, and the Mad Illuminator’s imps dissolve with him. On a Redaction turn the Author marks the leftmost card in your hand: play it that turn or it is sealed until his next turn ends. Before the final battle you take one material: Gold Leaf, Scarlet Ink or Binder’s Shears.</p><p>Each starting card has two illuminated editions: the gilded card or an alternate edition with its own rules. A Printing House on the King’s Road and the Crown Road prints a copy of a card for 65 gold or writes a margin note on one for 35. A note works on that copy’s first play in each fight.</p><p>Two new stops sit on the King’s Road and the Crown Road. The Alchemist gives a free potion and sells one more for 30 gold; your belt holds two, and in a fight you can use one each turn for no energy. The Cursed Abbey offers a relic bound to a curse card, or lifts a curse you already carry.</p><p>Each hero drafts only their own cards, built around three strategies. Mix them: the strongest decks join two together.</p>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'.</b> '+v+'</p>').join(''))
 document.querySelector('#home').onclick=()=>{
   if(resolving)return
   if(!['title','menu','finished'].includes(phase)) show('<p>Abandon this run?</p><button data-action="abandon">Return to title</button> ')
@@ -406,7 +508,7 @@ function menu(){
 }
 function start(i){
   heroIndex=i;hero=heroes[i];asc=Math.min(chosenAsc(i),unlocked(i))
-  maxHP=hero[1]-(asc>=5?5:0);hp=maxHP;stage=battles=0;owned=[i];gold=99;act=1;removeCost=75;seen=[]
+  maxHP=hero[1]-(asc>=5?5:0);hp=maxHP;stage=battles=0;owned=[i];gold=99;act=1;removeCost=75;seen=[];belt=[null,null]
   road=generate();trail=[];node=null
   deck=['cut','cut','cut','cut','guard','guard','guard',hero[5],hero[5],hero[6]]
   chart()
@@ -439,7 +541,7 @@ function fight(){
   // Bosses and set pieces keep their numbers. Act III's Crown Road fights start where the Crown Road ended.
   const set=stage===2||(beasts[members[0]][4]||{}).set
   scaling={scale:set?0:node.r+(acts[act-1].lift||0),bump:[asc>=2?1:0,asc>=7?2:0,asc>=10?3:0][stage],tough:[1,asc>=1?1.15:1,asc>=3?1.15:1][stage],many:members.length>1}
-  uidNext=0;raise='none';bellRung=false;fallNote='';graceOpen=false;freshArts();freshRedact();inked=new Set()
+  uidNext=0;raise='none';bellRung=false;fallNote='';graceOpen=false;freshArts();freshRedact();inked=new Set();stung=new Set();stingNote='';sipped=false
   foes=members.map(id=>makeFoe(id,true))
   // The day-4 material only counts in the final battle. It is read from the stop visited on the map.
   material=act===acts.length&&stage===2&&(trail.find(n=>n.material)||{}).material||null;matSpent=false;shorn=0
@@ -453,7 +555,8 @@ function fight(){
 function begin(){
   turn++;played=0;attacks=0;echo=0;myTurn=true;thorned=false
   skill.used=false;skill.combo=0;skill.spent=false;skill.cast=false
-  energy=turnEnergy=3+P.font+(turn===1&&has(7)?1:0)+nextEnergy;nextEnergy=0
+  energy=turnEnergy=3+P.font+(turn===1&&has(7)?1:0)+(has('courier')&&bargainNums.spur.includes(turn)?1:0)+nextEnergy;nextEnergy=0
+  sipped=false
   if(!P.fortress)block=has('rampart')?Math.min(block,10):0
   block+=(has(0)?2:0)+(turn===1&&has(3)?6:0)
   valor+=P.vow
@@ -462,17 +565,20 @@ function begin(){
   // A sealed card returns to the discard pile before the draw that follows the next enemy phase. Tokens just vanish.
   if(redact.state==='sealed'&&turn>=redact.until){if(!cd(redact.card).tok)discard.push(redact.card);freshRedact()}
   const wager=alive().some(e=>e.o.jester&&intentOf(e)[0]==='Fool’s Wager')
-  const want=(turn===1&&has(4)?6:5)+P.shirt+(has('dice')?1:0)
-  draw(wager?Math.min(want,9):want)
+  const want=(turn===1&&has(4)?6:5)+P.shirt+(has('dice')?1:0)+(has('codex')&&bargainNums.codex(turn)?1:0)
+  // The hand limit is 10, with a slot kept for the Jester's Last Laugh.
+  draw(Math.max(0,Math.min(want,10-hand.length-(wager?1:0))))
   if(wager)hand.push('laugh')
   if(has('belt'))give('knife')
   if(P.shirt){lose(2*P.shirt);energy+=P.shirt;turnEnergy+=P.shirt}
   // Redaction marks the leftmost card after the draw, unless Binder's Shears cut the first one.
-  if(hand.length&&!redact.state&&alive().some(e=>e.o.author&&intentOf(e)[0]==='Redaction')){
+  if(hand.some(id=>!cd(id).curse)&&!redact.state&&alive().some(e=>e.o.author&&intentOf(e)[0]==='Redaction')){
     if(material==='shears'&&!matSpent){matSpent=true;shorn=turn;log+=' Binder’s Shears cut the Redaction: no card is marked.'}
-    else redact.at=0
+    // The mark goes on the leftmost card that could be played: never a curse.
+    else redact.at=hand.findIndex(id=>!cd(id).curse)
   }
   if(turn===1&&material==='leaf'){block+=12;matSpent=true}
+  log+=takeSting()
   render()
 }
 // Combat helpers used by card effects and relics. Damage and statuses land on T.
@@ -528,7 +634,7 @@ function draw(n){
   while(n--){
     if(!pile.length){pile=shuffle(discard);discard=[]}
     if(!pile.length) break
-    hand.push(pile.pop())
+    const id=pile.pop();hand.push(id);sting(id)
   }
 }
 // All coordinates are measured from the rendered sprites, including on narrow screens.
@@ -646,7 +752,7 @@ async function resolveMove(...args){
 // Damage to every enemy, used to compare before and after a card.
 const sumHP=()=>foes.reduce((a,e)=>a+Math.max(0,e.hp),0)
 async function play(i){
-  if(resolving||phase!=='battle'||!hand[i]||cd(hand[i]).c>energy) return
+  if(resolving||phase!=='battle'||!hand[i]||cd(hand[i]).curse||cd(hand[i]).c>energy) return
   const {c,struck,was,aim}=cast(i)
   const move=c.mv||(c.k==='atk'?'slash':c.k==='power'?'oath':'shield')
   fx={uid:struck.uid,swing:0}
@@ -686,7 +792,7 @@ function cast(i){
   const dealt=was.life-sumHP(),e=struck
   const delta=(n,label)=>n>0&&'+'+n+' '+label
   log=c.n+(times>1?' (twice)':'')+(guard?' · the pavise takes it':'')+(c.cleave&&foes.length>1?' · every enemy':'')+' · '+[absorbed&&absorbed+' absorbed',dealt>0&&dealt+' damage',delta(block-was.block,'block'),delta(hp-was.hp,'HP'),hp<was.hp&&'−'+(was.hp-hp)+' HP',delta(e.burn-was.burn,'burn'),delta(e.frost-was.frost,'frost'),delta(e.mark-was.mark,'Mark'),delta(valor-was.valor,'Valor'),delta(energy-was.energy,'energy'),delta(hand.length-was.cards,hand.length-was.cards===1?'card':'cards'),c.k==='power'&&'Power active'].filter(Boolean).join(' · ')+fallNote+(raise==='pending'&&aim.o.corpse&&aim.hp<=0?' The Cantor begins a raising chant.':'')+(struck.o.calls&&struck.hp<=0&&foes.some(f=>f.fled)?struck.o.calls.scatter:'')
-  log+=readNote(id,c,struck)
+  log+=readNote(id,c,struck)+takeSting()
   if(!c.laugh)noteArt(c)
   return {c,dealt,struck,was,aim}
 }
@@ -746,25 +852,27 @@ async function endTurn(){
     if(!alive().length)return win()
   }
   if(!alive().length)return win()
+  let supper=''
+  if(turn===2&&has('supper')&&hp>0){const got=heal(bargainNums.supper);supper=` Silver Supper: +${got} HP.`}
   // A held card the Author never sealed is discarded as usual.
   if(redact.state==='held'){const id=redact.card;freshRedact();drop(id)}
   let deflect=''
   if(heroIndex===0&&soaked){const total=skill.carry+soaked,earned=Math.floor(total/artNums.per),was=skill.resolve;skill.carry=total%artNums.per;skill.resolve=Math.min(artNums.cap,skill.resolve+earned);if(skill.resolve>was)deflect=` Deflect: +${skill.resolve-was} Resolve.`}
-  log=(sly>0?'Discards dealt '+sly+'. ':'')+notes.map(n=>n[0].toUpperCase()+n.slice(1)).join(' ')+fallNote+deflect
+  log=(sly>0?'Discards dealt '+sly+'. ':'')+notes.map(n=>n[0].toUpperCase()+n.slice(1)).join(' ')+fallNote+deflect+supper
   retarget()
   begin()
 }
 function card(id,i,action='play',note=''){
   const c=cd(id),way=c.s==='bestiary'?'Bestiary':c.s==='wager'?'The Jester’s wager':c.h>=0&&heroes[c.h][7].find(s=>s[0]===c.s)[1]
-  const tag=[way,c.r!=='b'&&`<span class="rar-${c.r}">${rarities[c.r]}</span>`,c.alternate&&'Alternate edition'].filter(Boolean).join(' · ')
+  const tag=[way,c.r!=='b'&&`<span class="rar-${c.r}">${rarities[c.r]}</span>`,c.alternate&&'Alternate edition',c.curse&&'Curse'].filter(Boolean).join(' · ')
   const kw=c.cleave?icon('cleave','Cleave'):c.pierce?icon('pierce','Pierce'):''
   // Spellweaving: show what this card would do to the primed school before it is played.
   const weave=action==='play'&&phase==='battle'&&heroIndex===1&&c.h===1&&schools[c.s]&&!skill.spell&&!skill.cast?
     `<span class="weave">${!skill.primed?'Primes '+schools[c.s]:skill.primed===c.s?'Keeps '+schools[c.s]+' primed':'Weaves '+spells[weaves[[skill.primed,c.s].sort().join('+')]][0]}</span>`:''
-  const face=`<span class="cost" aria-label="${c.c} energy">${c.c}</span>${miniature(id)}<b>${c.n}</b><span class="effects">${tag?`<i class="way">${tag}</i>`:''}${kw}${c.t}</span>${noteLine(id)}${weave}${note}`
-  const cls=`paper card ${c.k} ${c.plus?'plus':''} ${c.alternate?'alt':''} r-${c.r}`
+  const face=`${c.curse?'':`<span class="cost" aria-label="${c.c} energy">${c.c}</span>`}${miniature(id)}<b>${c.n}</b><span class="effects">${tag?`<i class="way">${tag}</i>`:''}${kw}${c.t}</span>${noteLine(id)}${curseLine(id)}${weave}${note}`
+  const cls=`paper card ${c.k} ${c.plus?'plus':''} ${c.alternate?'alt':''} ${c.curse?'curse':''} r-${c.r}`
   if(action==='read')return `<div class="${cls}">${face}</div>`
-  const off=(action==='play'&&c.c>energy)||(action==='buy'&&note.includes('sold'))
+  const off=(action==='play'&&(c.c>energy||c.curse))||(action==='buy'&&note.includes('sold'))
   return `<button class="${cls}" data-action="${action}" data-index="${i}" ${off?'disabled':''}>${face}</button>`
 }
 function unit(name,asset,value,max,status,notes=[]){
@@ -827,7 +935,7 @@ function render(){
   const forecast=team?`<div class="forecast">Enemies will deal ${incoming}${block&&incoming?` · your block stops ${Math.min(block,incoming)}`:''} · you take ${through}${doomed.length?` · burn will finish ${doomed.join(' and ')}`:''}</div>`:''
   main.innerHTML=`${bar()}
   <section class="arena paper row ${team?'team':''}">${unit(hero[0],hero[0].toLowerCase(),hp,maxHP,block+' block',mine)}<div class="foes">${foes.map(foeUnit).join('')}</div></section>
-  <div class="art-row">${artControl()}</div>${forecast}<div class="row"><strong>${energy}/${turnEnergy} energy</strong><span>Turn ${turn} · Draw ${pile.length} · Discard ${discard.length}</span><button class="action" data-action="end">End turn</button></div>
+  <div class="art-row">${artControl()}${beltControl()}</div>${forecast}<div class="row"><strong>${energy}/${turnEnergy} energy</strong><span>Turn ${turn} · Draw ${pile.length} · Discard ${discard.length}</span><button class="action" data-action="end">End turn</button></div>
   <div id="log" aria-live="polite">${log}</div><div class="hand">${sealedCard()}${hand.map((id,i)=>card(id,i,'play',i===redact.at?`<span class="redact">${scrip('50% 50%')}Play this now or lose it for one turn.</span>`:'')).join('')||(redact.state?'':'End your turn to draw more cards.')}</div>`
 }
 // A card sealed by Redaction sits beside the hand, crossed out, until it returns.
@@ -895,7 +1003,11 @@ const relics=[
  ['Barbed Arrowhead','Whenever you apply Mark, apply 1 more.',2,'mark','barb'],
  // Encounter relics: offered only after their elite fight. Art in crypt-court.webp.
  ['Passing Bell','The first time an enemy falls in each fight, gain 5 block.',-1,'','bell',{art:'100% 0%',from:'The Quiet Crypt'}],
- ['Crown Key','The first purchase from each merchant costs 15 less gold.',-1,'','key',{art:'100% 100%',from:'The Gutter Court'}]
+ ['Crown Key','The first purchase from each merchant costs 15 less gold.',-1,'','key',{art:'100% 100%',from:'The Gutter Court'}],
+ // Cursed Abbey relics, each taken with its curse. Art in abbey-items.webp. Never in vaults, rewards or the merchant.
+ ['Courier’s Spur','Gain 1 energy on turns 2 and 3.',-1,'','courier',{art:'0% 100%',sheet:'abbey',from:'The Cursed Abbey',curse:'shackles'}],
+ ['Silver Supper','At the end of turn 2, if you are alive, heal 3 HP.',-1,'','supper',{art:'50% 100%',sheet:'abbey',from:'The Cursed Abbey',curse:'hunger'}],
+ ['Watchful Codex','Draw 1 extra card on even turns.',-1,'','codex',{art:'100% 100%',sheet:'abbey',from:'The Cursed Abbey',curse:'bookworm'}]
 ]
 const R=Object.fromEntries(relics.map((r,i)=>[r[4],i]).filter(([k])=>k))
 const sites={
@@ -908,11 +1020,14 @@ const sites={
  shop:[0,'Merchant','Spend gold on cards, relics and erasures.','wayside'],
  event:[1,'Wayside','Something waits on the road.','wayside'],
  material:[0,'Material','Take one material for the final battle.','scrip'],
- press:[0,'Printing House','Print a copy of a card or write a margin note.','locations']
+ press:[0,'Printing House','Print a copy of a card or write a margin note.','locations'],
+ alchemist:[0,'Alchemist','A free potion, and one more for 30 gold.','locations'],
+ cursed:[0,'Cursed Abbey','Take a relic with its curse, or have a curse lifted.','locations']
 }
 function placeName(n){return n.material?materials[n.material][0]:n.enemy?(groups[n.enemy]?groups[n.enemy].name:beasts[n.enemy][0]):sites[n.type][1]}
 function landmark(type,id){
  if(type==='press')return '<span class="landmark press-pin" aria-hidden="true"></span>'
+ if(type==='alchemist'||type==='cursed')return `<span class="landmark press-pin" aria-hidden="true" style="background-position:${type==='alchemist'?'50% 0':'100% 50%'}"></span>`
  if(type==='material')return scrip((materials[id]||materials.leaf)[1],'landmark')
  if(id&&beasts[id]&&beasts[id][4]&&beasts[id][4].icon)return scrip(beasts[id][4].icon,'landmark')
  if(id&&beasts[id]&&beasts[id][4]&&beasts[id][4].tell)return `<span class="landmark tell-art" aria-hidden="true" style="${tellTile(beasts[id][4].tell,'0%')}"></span>`
@@ -954,6 +1069,7 @@ const cell=n=>`background-position:${n%3*50}% ${Math.floor(n/3)*100}%`
 // Any card without a miniature falls back to an illuminated initial in its hero's colour.
 function miniature(id){
   const ed=cd(id)
+  if(ed.curse)return `<span aria-hidden="true" class="art drawing"><span class="abbey-art" style="background-position:${ed.art}"></span></span>`
   if(ed.alternate)return `<span aria-hidden="true" class="art drawing"><span class="press-art" style="background-position:${ed.art}"></span></span>`
   id=baseId(id)
   if(id==='laugh')return '<span aria-hidden="true" class="art drawing"><span class="tell-art" style="background-position:100% 100%"></span></span>'
@@ -969,7 +1085,7 @@ function miniature(id){
 }
 // Three 3x3 sheets, in the same order as the relics table.
 function relicIcon(n){
-  if(relics[n][5])return `<span aria-hidden="true" class="art sheet3 crypt-relic" style="background-position:${relics[n][5].art}"></span>`
+  if(relics[n][5])return `<span aria-hidden="true" class="art sheet3 ${relics[n][5].sheet==='abbey'?'abbey-art':'crypt-relic'}" style="background-position:${relics[n][5].art}"></span>`
   const sheet=Math.floor(n/9),slot=n%9
   return `<span aria-hidden="true" class="art sheet3 relics${sheet}" style="background-position:${slot%3*50}% ${Math.floor(slot/3)*50}%"></span>`
 }
@@ -983,9 +1099,10 @@ function bar(){
 
 // Map
 // Day 5 of Act I and day 6 of Act II hold a Printing House in place of a wayside stop.
+// The Alchemist (Act I day 2, Act II day 5) and the Cursed Abbey (Act I day 3, Act II day 1) each replace a battle.
 const rowsByAct=[
- [['battle','battle','event'],['battle','shop','event'],['elite','battle','rest'],['treasure','treasure','treasure'],['battle','elite','press'],['shop','rest','elite'],['rest','battle','ink'],['boss']],
- [['battle','event','battle'],['elite','shop','battle'],['event','battle','rest'],['treasure','treasure','treasure'],['elite','battle','shop'],['press','rest','elite'],['rest','rest','ink'],['boss']],
+ [['battle','battle','event'],['alchemist','shop','event'],['elite','cursed','rest'],['treasure','treasure','treasure'],['battle','elite','press'],['shop','rest','elite'],['rest','battle','ink'],['boss']],
+ [['cursed','event','battle'],['elite','shop','battle'],['event','battle','rest'],['treasure','treasure','treasure'],['elite','alchemist','shop'],['press','rest','elite'],['rest','rest','ink'],['boss']],
  // Act III: six days. Every road meets the Illuminator on day 3, then splits into the three materials.
  [['battle','battle','shop'],['rest','treasure','elite'],['elite'],['material','material','material'],['rest','shop','ink'],['boss']]
 ]
@@ -1002,6 +1119,8 @@ function generate(){
  for(const n of map.flat().filter(n=>n.type==='material'))n.material=mats.pop()
  // Each Printing House rolls its three notes once, so Back and reloads show the same ones.
  for(const n of map.flat().filter(n=>n.type==='press'))n.notes=shuffle(Object.keys(notes)).slice(0,3)
+ // The Alchemist's three bottles are rolled once. sample and bought hold the index taken, -1 for none.
+ for(const n of map.flat().filter(n=>n.type==='alchemist')){n.stock=shuffle(Object.keys(bottles)).slice(0,3);n.sample=-1;n.bought=-1}
  for(const type of ['battle','elite']){
    let bag=shuffle(a[type])
    for(const row of map){
@@ -1070,6 +1189,8 @@ function enter(){
  if(node.type==='event'&&!node.enemy)return tale(node.event)
  if(node.type==='material')return materialStop()
  if(node.type==='press')return press()
+ if(node.type==='alchemist')return alchemist()
+ if(node.type==='cursed')return cursedAbbey()
  stage=node.type==='boss'?2:node.type==='elite'?1:0
  fight()
  // Set pieces open with a scene over the fight. Close, Begin or Escape skips it.
@@ -1123,7 +1244,8 @@ function treasure(kind,title=''){
  if(!choices.length)return kind==='vault'?chart():draft(title,kind==='boss'?'boss':'elite')
  main.innerHTML=bar()+scene('vault')+(title?`<small>${title}</small>`:'')+'<h1>Choose a relic</h1><p>Its blessing lasts for this run.</p><div class="treasures">'+choices.map(id=>`<button class="paper" data-action="claim" data-index="${id}">${relicTile(id)}</button>`).join('')+'</div>'
 }
-function gainRelic(id){owned.push(id);if(id===6){maxHP+=10;heal(10)}}
+// A relic is never owned twice.
+function gainRelic(id){if(owned.includes(id))return;owned.push(id);if(id===6){maxHP+=10;heal(10)}}
 function claim(id){
  if(phase!=='treasure'||!choices.includes(id))return
  gainRelic(id)
@@ -1211,6 +1333,93 @@ function pressOk(){
  main.innerHTML=bar()+pressScene(job==='print'?'0% 100%':'100% 100%')+`<h1>${job==='print'?'Fresh from the press':'Written in the margin'}</h1><p>${job==='print'?`A new ${cd(made).n} joins your deck.`:`${cd(made).n} now carries the ${notes[note][0]} note.`} You have ${gold} gold.</p><div class="hand">${card(made,0,'read')}</div><button class="action" data-action="onward">Continue</button>`
 }
 
+// The Alchemist: one free sample and one bottle for 30 gold, from three rolled once. Every choice is inspected first
+// with its effect on the belt. Stock, flags, gold and belt are saved together. Not a merchant: no Crown Key.
+const BOTTLE=30
+const abbeyScene=cell=>`<div class="vignette abbey" aria-hidden="true" style="background-position:${cell}"></div>`
+const beltView=(b=belt,hi=-1)=>`<div class="belt-view" aria-label="Your belt: ${b.map(k=>k?bottles[k][0]:'empty').join(', ')}">`+b.map((k,i)=>`<span class="slot ${k?'':'empty'} ${i===hi?'changed':''}">${k?bottleIcon(k)+'<span class="slot-name">'+bottles[k][0]+'</span>':'<span class="slot-name">Empty</span>'}</span>`).join('')+'</div>'
+function alchemist(){
+ phase='alchemist'
+ if(!node.stock){node.stock=shuffle(Object.keys(bottles)).slice(0,3);node.sample=-1;node.bought=-1;save('node')}
+ const state=i=>i===node.sample?'Taken as your free sample':i===node.bought?'Bought':node.sample<0?'Free sample':node.bought<0?`${BOTTLE} gold`:'Not for sale now'
+ main.innerHTML=bar()+abbeyScene('0 0')+`<small>Alchemist</small><h1>The Alchemist</h1><p>“For a fever, take the red one. For a siege, take the one with the shield.” One bottle is free. Another costs ${BOTTLE} gold. You have ${gold} gold.</p>`+beltView()+
+  `<div class="choices column">`+node.stock.map((k,i)=>{const done=i===node.sample||i===node.bought,closed=!done&&node.sample>=0&&node.bought>=0
+   return `<button class="route bottle-choice" data-action="bottle" data-index="${i}" ${done||closed?'disabled':''}>${bottleIcon(k,'big')}<span><b>${bottles[k][0]} · ${state(i)}</b><br>${bottles[k][3]}</span></button>`}).join('')+
+  `</div><button class="action" data-action="leave">${node.sample<0&&node.bought<0?'Leave without a bottle':'Leave'}</button>`
+}
+function inspectStock(i){
+ if(phase!=='alchemist'&&phase!=='alchemypick')return
+ const k=node.stock[i]
+ if(!k||i===node.sample||i===node.bought||node.sample>=0&&node.bought>=0)return
+ phase='alchemypick';picking={bottle:i}
+ const free=node.sample<0,short=!free&&gold<BOTTLE,closed=!free&&node.bought>=0
+ const slot=belt.indexOf(null),pay=free?'Take it free':`Buy it for ${BOTTLE} gold`
+ // A full belt asks which bottle to pour out. Cancelling keeps everything.
+ const options=short||closed?'':slot>=0?`<button class="action" data-action="stock" data-index="${slot}">${pay}</button>`:
+  belt.map((b,s)=>`<button class="action" data-action="stock" data-index="${s}">${pay}, replacing ${bottles[b][0]}</button>`).join('')
+ const after=slot>=0?belt.map((b,s)=>s===slot?k:b):belt
+ main.innerHTML=bar()+abbeyScene('100% 0')+`<h2>${bottleIcon(k,'big')} ${bottles[k][0]}</h2><p>${bottles[k][3]} In a fight it takes no energy and doesn’t count as playing a card. One potion each turn.</p>`+
+  `<p>Your belt now, then after:</p>`+beltView()+(slot>=0?beltView(after,slot):'<p><i>Your belt is full. Choose a bottle to replace, or go back.</i></p>')+
+  (short?`<p><i>You need ${BOTTLE-gold} more gold.</i></p>`:'')+`<div class="choices">${options}<button data-action="stockback">Back</button></div>`
+}
+function takeStock(slot){
+ if(phase!=='alchemypick')return
+ const i=picking.bottle,k=node.stock[i],free=node.sample<0
+ if(!k||i===node.sample||i===node.bought||slot<0||slot>1)return
+ if(!free&&(node.bought>=0||gold<BOTTLE))return
+ phase='busy'
+ if(free)node.sample=i;else{gold-=BOTTLE;node.bought=i}
+ belt[slot]=k
+ save('node')
+ alchemist()
+}
+
+// The Cursed Abbey: two relics not owned yet, each with its curse, rolled on the first visit and saved.
+// Or, when a curse is in the deck, lift one for free. Either way the visit resolves once.
+const bargains=['courier','supper','codex']
+const curseOf=k=>relics[R[k]][5].curse
+function cursedAbbey(){
+ phase='cursed'
+ if(!node.pairs){node.pairs=shuffle(bargains.filter(k=>!has(k))).slice(0,2);save('node')}
+ const offers=node.pairs.filter(k=>!has(k)),cursed=deck.some(id=>cd(id).curse)
+ main.innerHTML=bar()+abbeyScene('0 100%')+`<small>Cursed Abbey</small><h1>The Cursed Abbey</h1><p>The monk lays two reliquaries on the altar. Each has a name scratched out beneath it. Take one relic and its curse together${cursed?', or ask him to lift a curse you carry, free':''}.</p><div class="bargains">`+
+  offers.map(k=>`<div class="bargain">${relicTile(R[k])}<div class="curse-side">${card(curseOf(k),0,'read')}</div><button class="action" data-action="bargain" data-index="${bargains.indexOf(k)}">Take ${relics[R[k]][0]} and ${cards[curseOf(k)].n}</button></div>`).join('')+
+  (offers.length?'':'<p><i>The reliquaries are empty for you.</i></p>')+`</div><div class="choices">`+(cursed?`<button class="action" data-action="cleanse">Lift a curse, free</button>`:'')+`<button data-action="leave">Leave</button></div>`
+}
+function bargain(n){
+ const k=bargains[n]
+ if(phase!=='cursed'||!node.pairs.includes(k)||has(k))return
+ phase='bargain';picking={bargain:k}
+ main.innerHTML=bar()+abbeyScene('0 100%')+`<h2>Take both?</h2><p>The relic is yours for the run. The curse goes into your deck until you erase it or lift it.</p><div class="bargain">${relicTile(R[k])}<div class="curse-side">${card(curseOf(k),0,'read')}</div></div><div class="choices"><button class="action" data-action="bargainok">Take them</button><button data-action="cursedback">Back</button></div>`
+}
+function bargainOk(){
+ if(phase!=='bargain')return
+ const k=picking.bargain
+ if(has(k))return cursedAbbey()
+ phase='busy'
+ gainRelic(R[k]);deck.push(curseOf(k))
+ node.done=true;node.took=k;save('map')
+ phase='event-done'
+ main.innerHTML=bar()+abbeyScene('0 100%')+`<h1>${relics[R[k]][0]}</h1><p>The monk closes the reliquary. ${cards[curseOf(k)].n} is in your deck now.</p>${relicTile(R[k])}<button class="action" data-action="onward">Continue</button>`
+}
+function cleanse(){
+ if(phase!=='cursed'&&phase!=='cleanse')return
+ pickCard('Lift a curse','The dove carries it away. Your relic stays.',id=>cd(id).curse,i=>cleanseAsk(i),'Back',cursedAbbey)
+}
+function cleanseAsk(i){
+ phase='cleanse';picking={curse:i}
+ main.innerHTML=bar()+abbeyScene('100% 100%')+`<h2>Lift ${cd(deck[i]).n}?</h2><p>It leaves your deck for good. Your relics stay. The monk does this once, in place of a bargain.</p><div class="hand">${card(deck[i],0,'read')}</div><div class="choices"><button class="action" data-action="cleanseok">Lift it</button><button data-action="cleanseback">Back</button></div>`
+}
+function cleanseOk(){
+ if(phase!=='cleanse')return
+ const i=picking.curse,id=deck[i]
+ if(!id||!cd(id).curse)return cursedAbbey()
+ phase='busy'
+ deck.splice(i,1);node.done=true;node.lifted=id;save('map')
+ phase='event-done'
+ main.innerHTML=bar()+abbeyScene('100% 100%')+`<h1>Lifted</h1><p>${cd(id).n} is gone from your deck.</p><button class="action" data-action="onward">Continue</button>`
+}
+
 // Merchant
 const price=n=>Math.round(n*(asc>=8?1.2:1)*(.9+Math.random()*.2))
 function stock(){
@@ -1283,7 +1492,7 @@ const events={
   ['Rescue a book','Lose 5 HP. Choose a card to keep.',()=>true,()=>{lose(5);node.done=true;save('map');draft('Saved from the flames','elite')}],
   ['Warm your hands','Heal 8 HP.',()=>true,()=>{heal(8);return 'It is a shame about the books.'}]]},
  pool:{title:'The Mirror Pool',scene:'',text:'Still water in a stone basin shows your face, and something standing behind it.',options:[
-  ['Reach in','Copy a card in your deck. Lose 4 maximum HP.',()=>true,()=>{pickCard('Copy one card','The pool gives back what you show it.',()=>true,i=>{deck.push(exactCopy(deck[i]));maxHP-=4;hp=Math.min(hp,maxHP);settle('Your hand comes back cold, holding two of the same page.')},'Pull back',()=>settle('You pull your hand out before the water closes.'))}],
+  ['Reach in','Copy a card in your deck. Lose 4 maximum HP.',()=>deck.some(id=>!cd(id).curse),()=>{pickCard('Copy one card','The pool gives back what you show it.',id=>!cd(id).curse,i=>{deck.push(exactCopy(deck[i]));maxHP-=4;hp=Math.min(hp,maxHP);settle('Your hand comes back cold, holding two of the same page.')},'Pull back',()=>settle('You pull your hand out before the water closes.'))}],
   ['Wash your hands','Erase a card.',()=>deck.length>1,()=>{pickCard('Wash one card away','It leaves your deck for the rest of the run.',()=>true,i=>{deck.splice(i,1);settle('The ink runs off into the water.')},'Keep your cards',()=>settle('You dry your hands on your cloak.'))}],
   ['Leave','',()=>true,()=>'You do not look back.']]}
 }
@@ -1312,6 +1521,8 @@ function archive(){
  show('<div class="collection"><h2>The card book</h2><p>Every hero starts with Strikes and Guards, then drafts their own cards plus the shared Bestiary cards. Rare cards turn up less often. Abbeys and some wayside stops illuminate a card, which improves it for the rest of the run.</p>'+list(['cut','guard'])+'<h2>Bestiary cards</h2><p>Any hero can draft these.</p>'+list(marginalia)+
   '<h2>Two editions</h2><p>At an abbey or with the Old Illuminator, each starting card can be gilded or set in its alternate edition. Either one is final for that copy. Random illumination always gilds.</p>'+['cut','guard','bash','wall','ember','veil','shiv','dash'].map(id=>list([id,id+'+',id+'*'])).join('')+
   '<h2>Margin notes</h2><p>A Printing House writes one note on one copy of a card. The note works on that copy’s first play in each fight.</p>'+Object.keys(notes).map(k=>`<div class="relic">${noteIcon(k,'big')}<div><b>${notes[k][0]}</b><br>${notes[k][2]}</div></div>`).join('')+
+  '<h2>Potions</h2><p>The Alchemist gives one free and sells one more for 30 gold. Your belt holds two. In a fight, use one each turn for no energy.</p>'+Object.keys(bottles).map(k=>`<div class="relic">${bottleIcon(k,'big')}<div><b>${bottles[k][0]}</b><br>${bottles[k][3]}</div></div>`).join('')+
+  '<h2>Cursed Abbey bargains</h2><p>Each relic comes with a curse. Curses can’t be played; an abbey, the merchant or the Cursed Abbey can remove them.</p>'+bargains.map(k=>relicTile(R[k],'<br><i>Comes with '+cards[curseOf(k)].n+': '+cards[curseOf(k)].t+'</i>')).join('')+
   heroes.map(([name,,,,,,,ways],h)=>'<h2>'+name+'</h2>'+ways.map(([key,title,about])=>'<h3>'+title+'</h3><p>'+about+'</p>'+list(Object.keys(cards).filter(id=>cards[id].h===h&&cards[id].s===key))+relics.map((r,i)=>r[2]===h&&r[3]===key?relicTile(i):'').join('')).join('')).join('')+
   '<h2>Keywords</h2>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'.</b> '+v+'</p>').join('')+
   '<h2>Relics for every hero</h2>'+relics.map((r,i)=>r[2]<0?relicTile(i):'').join('')+
@@ -1324,7 +1535,7 @@ const SAVE='gutenbergs-fable-run',ASC='gutenbergs-fable-ascension'
 const store={get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},drop:k=>{try{localStorage.removeItem(k)}catch(e){}}}
 function save(screen){
  if(!hero)return
- store.set(SAVE,{v:1,screen,heroIndex,deck,hp,maxHP,gold,owned,act,battles,asc,removeCost,seen,stage,
+ store.set(SAVE,{v:1,screen,heroIndex,deck,hp,maxHP,gold,owned,act,battles,asc,removeCost,seen,stage,belt,
   road:road.map(row=>row.map(({next,...n})=>({...n,next:next.map(m=>m.c)}))),trail:trail.map(n=>[n.r,n.c])})
 }
 const saved=()=>!!store.get(SAVE)
@@ -1334,6 +1545,8 @@ function resume(){
  if(!s){title();return}
  ;({heroIndex,deck,hp,maxHP,gold,owned,act,battles,asc,removeCost,seen,stage}=s)
  hero=heroes[heroIndex]
+ // Saves from before the belt existed start with two empty slots.
+ belt=Array.isArray(s.belt)&&s.belt.length===2?s.belt.map(k=>bottles[k]?k:null):[null,null]
  road=s.road.map(row=>row.map(n=>({...n})))
  road.forEach((row,r)=>row.forEach(n=>n.next=n.next.map(c=>road[r+1].find(m=>m.c===c))))
  trail=s.trail.map(([r,c])=>road[r].find(n=>n.c===c))
@@ -1366,7 +1579,9 @@ const actions = new Map(Object.entries({
   menu, archive, bestiary, start, play, take, visit, claim, forget, gild, buy, choose, resume,
   pick: picked, target: aimAt, end: endTurn, arts: openArts, useart: useArt, deck: inspect, buyrelic: buyRelic, erasebuy: eraseBuy,
   pickskip: () => { if (phase==='pick') { phase='busy'; picking.back() } },
-  leave: () => ['shop','press'].includes(phase) && chart(),
+  leave: () => ['shop','press','alchemist','cursed'].includes(phase) && chart(),
+  sip: inspectBottle, drink, bottle: inspectStock, stock: takeStock, stockback: () => phase==='alchemypick' && alchemist(),
+  bargain, bargainok: bargainOk, cursedback: () => phase==='bargain' && cursedAbbey(), cleanse, cleanseok: cleanseOk, cleanseback: () => phase==='cleanse' && cleanse(),
   pressjob: pressJob, pressnote: pressNote, pressok: pressOk, pressback: pressBack,
   edition: pickEdition, editionok: confirmEdition, editionback: () => phase==='compare' && picking.back(),
   onward: () => ['act','event-done'].includes(phase) && chart(),
@@ -1374,7 +1589,7 @@ const actions = new Map(Object.entries({
   help: () => document.querySelector('#help').click(),
   close: () => modal.close(),
   abandon: () => { modal.close(); clearSave(); title() },
-  relics: () => show(owned.map(i=>relicTile(i)).join('')),
+  relics: () => show('<h2>Relics</h2>'+owned.map(i=>relicTile(i)).join('')+'<h2>Potion belt</h2>'+beltView()+'<p>Use a potion during your turn from the belt beside your hero ability.</p>'),
   heal: () => phase==='rest' && restHeal()
 }))
 document.addEventListener('click', event => {

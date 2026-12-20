@@ -347,3 +347,30 @@ dialog .vignette.scrip{width:clamp(120px,24vh,200px)}
 .press-confirm{display:flex;gap:14px;align-items:center;justify-content:center;max-width:36em;margin:14px auto;text-align:left}
 @media(max-width:720px){.compare{gap:5px}.compare .edition{width:32%}.compare .card{width:100%}.card .margin{font-size:10px}.card .margin .note-art{width:18px}}
 .choices.column .route.note-choice{display:flex;align-items:center;gap:12px}
+/* The Alchemist and the Cursed Abbey: potions, the belt, curses and bargains */
+.bottle-art{display:inline-block;flex:none;aspect-ratio:1;background-repeat:no-repeat;background-size:300% 300%;background-color:#f7e6be;border-radius:50%;width:26px;vertical-align:middle}
+.bottle-art.chronicle{background-image:url(assets/expansion/chronicle.webp)}
+.bottle-art.abbey{background-image:url(assets/expansion/abbey-items.webp)}
+.bottle-art.big{width:46px;border:2px solid #a67b43}
+.abbey-art{background:url(assets/expansion/abbey-items.webp) no-repeat;background-size:300% 300%}
+.vignette.abbey{background-image:url(assets/expansion/abbey-scenes.webp);background-size:200% 200%}
+dialog .vignette.abbey{width:clamp(100px,18vh,150px)}
+.belt{display:flex;gap:6px;margin-left:8px;flex:none}
+.belt .slot{display:flex;align-items:center;gap:5px;padding:4px 8px;border:2px solid #a67b43;border-radius:8px;background:#fff1c9;color:#4a2414;font-size:13px;min-height:44px}
+.belt .slot.empty{border-style:dashed;background:#fff1c955;color:#e5c99a}
+.belt .slot:disabled{opacity:.55}
+.belt-view{display:flex;justify-content:center;gap:8px;margin:8px auto}
+.belt-view .slot{display:flex;align-items:center;gap:6px;padding:4px 10px;border:2px solid #a67b43;border-radius:8px;background:#fff1c9;color:#4a2414;font-size:14px}
+.belt-view .slot.empty{border-style:dashed;background:transparent;color:#e5c99a}
+.belt-view .slot.changed{box-shadow:0 0 0 3px #ffc143}
+h2 .bottle-art.big{vertical-align:middle;margin-right:6px}
+.choices.column .route.bottle-choice{display:flex;align-items:center;gap:12px}
+.card.curse{background:#efe3d3;box-shadow:inset 0 0 0 3px #d9c6b0,inset 0 0 0 4px #4a3a5a,0 3px 6px #0003}
+.card.curse b{color:#4a3a5a}
+.card .curse-state{display:block;margin-top:4px;font-size:11px;font-style:italic;color:#2f6b3a}
+.card .curse-state.used{color:#8f261d}
+.bargains{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;margin:12px auto}
+.bargain{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:340px;padding:10px;border:1px solid #a88a55;background:#081b1dcc;color:#ffeac1}
+.bargain .relic{background:#fff6df;color:#3b2214;width:100%}
+@media(max-width:720px){.belt{gap:4px;margin-left:4px}.belt .slot{padding:3px 4px;min-height:40px}.belt .slot-name{display:none}.belt .slot.empty{width:34px;justify-content:center}.belt .bottle-art{width:30px}.art-row .art-control{width:auto;flex:1;min-width:0}}
+.bargain .curse-side{display:flex;justify-content:center;width:100%}
