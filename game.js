@@ -488,16 +488,16 @@ const sites={
  treasure:[3,'Vault','Choose a permanent relic for this run.'],
  ink:[4,'Scribe','Add a card to your deck without a fight.'],
  boss:[5,'Boss','Defeat the guardian of the road.'],
- shop:[0,'Merchant','Spend gold on cards, relics and erasures.','⚖'],
- event:[1,'Wayside','Something waits on the road.','?']
+ shop:[0,'Merchant','Spend gold on cards, relics and erasures.','wayside'],
+ event:[1,'Wayside','Something waits on the road.','wayside']
 }
 function placeName(n){return n.enemy?beasts[n.enemy][0]:sites[n.type][1]}
 function landmark(type,id){
  const pic=id&&artOf(id),o=id&&beasts[id][4]||{}
  if(id&&!['wolf','axeman','dragon'].includes(pic))
    return `<span class="portraitPin ${type} ${o.elder?'elder':''}" aria-hidden="true"><img src="assets/${pic}.webp" alt=""></span>`
- const [cell,,,glyph]=sites[type]
- if(glyph)return `<span class="landmark glyphpin" aria-hidden="true">${glyph}</span>`
+ const [cell,,,sheet]=sites[type]
+ if(sheet)return `<span class="landmark wayside" aria-hidden="true" style="background-position:${cell*50}% 0"></span>`
  return `<span class="landmark ${o.elder?'elder':''}" aria-hidden="true" style="background-position:${cell%3*50}% ${Math.floor(cell/3)*100}%"></span>`
 }
 let road,trail,owned,node,maxHP,battles,heroIndex,gold,act,asc,removeCost,seen,attacks,myTurn,thorned,mirror,picking
@@ -513,7 +513,6 @@ const folios = {
 }
 const marginalia = ['quarrel','rush','pike','shell','tithe','swoop']
 // Strategy cards: six 3x2 sheets (strategies1 to strategies6.webp), read left to right.
-// These six sheets were drawn by Claude, not by the game's artist. See Art credits in the README.
 const plates=[
   ['slam','hold','fortress','banner','vow','gauntlet'],
   ['flurry','penance','shirt','crusade','bloodvow','fan'],
@@ -526,19 +525,20 @@ const cell=n=>`background-position:${n%3*50}% ${Math.floor(n/3)*100}%`
 // Any card without a miniature falls back to an illuminated initial in its hero's colour.
 function miniature(id){
   id=baseId(id)
+  if(id==='knife')return '<span aria-hidden="true" class="art drawing"><span class="wayside" style="background-position:100% 0"></span></span>'
   const n=marginalia.indexOf(id)
   if(n>=0)return `<span aria-hidden="true" class="art drawing"><span class="margin-art" style="${cell(n)}"></span></span>`
   const sheet=plates.findIndex(ids=>ids.includes(id))
   if(sheet>=0)return `<span aria-hidden="true" class="art drawing"><span class="plate plate${sheet+1}" style="${cell(plates[sheet].indexOf(id))}"></span></span>`
   const pos=folios[id],c=cards[id]
-  if(!pos&&!['shiv','knife'].includes(id))return `<span aria-hidden="true" class="art drawing"><span class="initial" style="--hue:${c.h>=0?heroes[c.h][2]:'#6b3a1f'}">${c.n[0]}</span></span>`
+  if(!pos&&id!=='shiv')return `<span aria-hidden="true" class="art drawing"><span class="initial" style="--hue:${c.h>=0?heroes[c.h][2]:'#6b3a1f'}">${c.n[0]}</span></span>`
   const image=pos ? `class="leaf" style="background-position:${pos[0]}% ${pos[1]}%"` : 'class="fox"'
   return `<span aria-hidden="true" class="art drawing"><span ${image}></span></span>`
 }
-// Relics 0-8 use relics.webp. Strategy relics show an illuminated initial until they have art.
+// Three 3x3 sheets, in the same order as the relics table.
 function relicIcon(n){
-  if(n>=9)return `<span aria-hidden="true" class="art relicmark" style="--hue:${heroes[relics[n][2]][2]}">${relics[n][0][0]}</span>`
-  return `<span aria-hidden="true" class="art sheet3" style="background-position:${n%3*50}% ${Math.floor(n/3)*50}%"></span>`
+  const sheet=Math.floor(n/9),slot=n%9
+  return `<span aria-hidden="true" class="art sheet3 relics${sheet}" style="background-position:${slot%3*50}% ${Math.floor(slot/3)*50}%"></span>`
 }
 function relicTile(id,note=''){
   const r=relics[id],way=r[3]&&heroes[r[2]][7].find(s=>s[0]===r[3])[1]
@@ -779,7 +779,7 @@ function archive(){
  const list=ids=>'<div class="hand">'+ids.map((id,i)=>card(id,i,'read')).join('')+'</div>'
  show('<div class="collection"><h2>The card book</h2><p>Every hero starts with Strikes and Guards, then drafts their own cards plus the shared Bestiary cards. Rare cards turn up less often. Abbeys and some wayside stops illuminate a card, which improves it for the rest of the run.</p>'+list(['cut','guard'])+'<h2>Bestiary cards</h2><p>Any hero can draft these.</p>'+list(marginalia)+
   heroes.map(([name,,,,,,,ways],h)=>'<h2>'+name+'</h2>'+ways.map(([key,title,about])=>'<h3>'+title+'</h3><p>'+about+'</p>'+list(Object.keys(cards).filter(id=>cards[id].h===h&&cards[id].s===key))+relics.map((r,i)=>r[2]===h&&r[3]===key?relicTile(i):'').join('')).join('')).join('')+
-  '<p class="credit">Strategy card miniatures (the 36 cards added with the hero strategies) were drawn by Claude. All other art is the game’s original artwork.</p><h2>Keywords</h2>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'.</b> '+v+'</p>').join('')+
+  '<h2>Keywords</h2>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'.</b> '+v+'</p>').join('')+
   '<h2>Relics for every hero</h2>'+relics.map((r,i)=>r[2]<0?relicTile(i):'').join('')+
   '<h2>Ascension</h2>'+ascensions.map((t,i)=>'<p><b>'+(i+1)+'.</b> '+t+'</p>').join('')+'</div>')
 }

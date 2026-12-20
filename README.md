@@ -41,13 +41,6 @@ The card and relic illustrations use row-major CSS sprite sheets. The original c
 
 Use one legible action per miniature. Keep the flat profile, sparse brown pen lines and muted pigment of the manuscript drawings. Reserve lettering, energy costs and effects for HTML. Check grips, limbs, figure silhouettes and sheet edges at phone size before committing a new card. Run `python build.py` from this directory to export the standalone game one directory up.
 
-The 36 strategy cards use six sheets, assets/strategies1.webp to strategies6.webp, each 1536 × 1024 with a 3 × 2 grid read left to right, the same layout as marginalia.webp. The `plates` array in game.js lists which card sits in each cell. Replace a sheet with a new painting in the same layout to restyle its six cards without touching the code. Thrown Knife reuses the Stiletto miniature. A card missing from every sheet falls back to an illuminated initial.
+The 36 strategy cards use six sheets, assets/strategies1.webp to strategies6.webp, each 1536 × 1024 with a 3 × 2 grid read left to right, the same layout as marginalia.webp. The `plates` array in game.js lists which card sits in each cell. Replace a sheet with a new painting in the same layout to restyle its six cards without touching the code.
 
-### Art still needed
-
-- The 18 strategy relics show an illuminated initial. Two sheets in the relics.webp layout (1254 × 1254, 3 × 3) would cover them, in this order. Sheet one: Iron Rampart, Bastion Bracer, Lion Standard, Knight's Spurs, Crown of Thorns, Bleeding Heart, Ember Censer, Fire Opal, Lodestone. Sheet two: Mirror of Echoes, Winter Crown, Rime Locket, Knife Belt, Juggler's Ring, Smoke Pouch, Loaded Dice, Hunter's Horn, Barbed Arrowhead.
-- The Merchant and Wayside map stops show a glyph. Two cells in the landmarks.webp layout would cover them: a merchant's cart and a wayside signpost.
-
-## Art credits
-
-The six strategy card sheets, assets/strategies1.webp to strategies6.webp, were drawn by Claude. The card book says so in the game. All other artwork is the game's original art.
+The 18 strategy relics use regalia1.webp and regalia2.webp in table order, nine per sheet. The three squares in wayside.webp illustrate Merchant, Wayside and Thrown Knife. All six strategy sheets and these additional images were newly illustrated with OpenAI image generation using marginalia.webp as the style reference.

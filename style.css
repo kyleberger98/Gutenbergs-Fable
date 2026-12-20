@@ -213,8 +213,6 @@ main h3{font-weight:normal;font-size:26px;color:var(--gold);margin:22px 0 4px}
 .portraitPin.elder img,.landmark.elder{filter:saturate(.5) brightness(.65) contrast(1.35) sepia(.25)}
 .map.act2::before{content:'';position:absolute;inset:0;background:linear-gradient(#24365a,#7a3418);mix-blend-mode:multiply;opacity:.62;pointer-events:none}
 @media(max-width:720px){.ascend{font-size:14px}.asctext{font-size:13px}main h3{font-size:21px}}
-.relicmark{display:grid;place-items:center;border-radius:50%;font:bold 38px/1 Georgia,serif;color:var(--hue);background:radial-gradient(circle,#fff7e2 50%,#efcd78);border:3px double var(--hue);text-shadow:1px 1px 0 #e8bd70}
-.treasures .relicmark{font-size:64px}
-.landmark.glyphpin{display:grid;place-items:center;background:#ffebbc;font:bold 22px/1 Georgia,serif;color:#5a2a18}
-.route .landmark.glyphpin{font-size:26px}
-.collection .credit{font-style:italic;color:#6b4a2a;font-size:14px}
+.sheet3.relics1{background-image:url(assets/regalia1.webp)}
+.sheet3.relics2{background-image:url(assets/regalia2.webp)}
+.wayside{background-image:url(assets/wayside.webp);background-size:300% 100%;background-repeat:no-repeat}
