@@ -25,6 +25,27 @@ The Guard Post on the King’s Road puts a Pavise Guard and a Yew Archer in one 
 - **Enemy phase.** Enemies act left to right, numbered on their intent seals. Burn ticks on each enemy just before it acts, and an enemy burned to 0 skips its action. Your block covers the whole enemy phase. Burn, frost, Mark and armor belong to each enemy. The line under the arena shows the total incoming damage after frost and your block.
 - **When the target falls mid-card.** Remaining hits of a repeated attack (Flurry of Blows, Death Blossom) move to the next living enemy. A second play from Echo or the Mirror of Echoes resolves against the next living enemy. A Thrown Knife is an ordinary card: it hits whoever is targeted when it is played. Effects that aren’t attacks (Cutpurse, Thousand Cuts, Bleeding Heart, Sleight of Hand on a non-attack) hit the current target. Start-of-turn and start-of-fight effects (Permafrost, Hunter’s Eye, Winter Crown, Hunter’s Horn, Pilgrim’s Lamp) apply to every enemy.
 - Gold and the card draft are awarded once, after the last enemy falls.
+- **Locked intents.** Each enemy picks its intent at the start of your turn and keeps it until it acts. Enemies that are summoned or raised during the enemy phase wait until the next round to act, and start with no burn, frost, Mark or armor.
+- Enemy fights with more than one enemy grow in damage along the road at half the rate of single enemies, since every enemy adds the growth.
+
+### The Quiet Crypt (Act I elite)
+
+A Risen Levy (20 HP, spear thrust 8) stands in front of a Bone Cantor (36 HP, alternating Chant 7 and Toll 10). When the Levy first falls its skull stays where it stood. It is not a target. At your next turn the Cantor's intent becomes Raise Dead, so you have a full turn to stop it. If the Cantor survives to act, the Levy returns once at 9 HP with fresh statuses and acts from the following round. Killing the Cantor cancels the raise. There is only ever one raise per fight.
+
+### The Gutter Court (Act II elite)
+
+A Gutter Rat (10 HP, bite 4) guards the Rat King (64 HP), who cycles Call the Court, Sceptre 13 and Bite 9. A call shows the herald and brings one more rat, placed in front of the King, at most twice per fight and never past two live rats. When a call can't happen at the start of your turn, the King shows Swipe 7 instead and keeps it for that turn. When the King falls, any surviving rats flee: they leave the fight without counting as kills.
+
+### Encounter relics
+
+Each elite adds its own relic to the usual elite relic choices while you don't own it. Neither appears in vaults, bosses or the merchant.
+
+- **Passing Bell** (Quiet Crypt): the first time an enemy falls in each fight, gain 5 block. It rings once even when a Cleave kills several enemies, and fleeing rats don't ring it.
+- **Crown Key** (Gutter Court): the first purchase from each merchant costs 15 less gold, never below zero. The lower price is shown on every item until something sells, and backing out of a purchase keeps the discount.
+
+### Encounter balance
+
+The numbers in assets/expansion/crypt-court.md were a proposal for playtesting. In simulated fights both elites cost much less HP than the other elites in their act, so they were raised: Bone Cantor 32 to 36 HP with Chant 7 and Toll 10 (from 5 and 9); Risen Levy 18 to 20 HP with a thrust of 8 (from 7); Rat King 55 to 64 HP with Sceptre 13, Bite 9 and Swipe 7 (from 10, 7 and 6). Rats and the 9 HP raise are unchanged. The half-rate damage growth for group fights also makes the Guard Post a little gentler late in Act I.
 
 ## Hero strategies
 
@@ -50,7 +71,7 @@ The card and relic illustrations use row-major CSS sprite sheets. The original c
 
 ## Card art
 
-Use one legible action per miniature. Keep the flat profile, sparse brown pen lines and muted pigment of the manuscript drawings. Reserve lettering, energy costs and effects for HTML. Check grips, limbs, figure silhouettes and sheet edges at phone size before committing a new card. Run `python build.py` from this directory to export the standalone game one directory up. It also embeds the expansion images the game uses (the Guard Post fighters and combat.webp icons).
+Use one legible action per miniature. Keep the flat profile, sparse brown pen lines and muted pigment of the manuscript drawings. Reserve lettering, energy costs and effects for HTML. Check grips, limbs, figure silhouettes and sheet edges at phone size before committing a new card. Run `python build.py` from this directory to export the standalone game one directory up. It also embeds the expansion images the game uses: the Guard Post, Crypt and Court fighters, combat.webp and crypt-court.webp.
 
 The 36 strategy cards use six sheets, assets/strategies1.webp to strategies6.webp, each 1536 × 1024 with a 3 × 2 grid read left to right, the same layout as marginalia.webp. The `plates` array in game.js lists which card sits in each cell. Replace a sheet with a new painting in the same layout to restyle its six cards without touching the code.
 
