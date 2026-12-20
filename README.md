@@ -67,6 +67,27 @@ Every hero starts with Strikes and Guards and drafts their own cards, plus six s
 - Wizard. **Pyromancy**: Fire Sigil and Comet stack burn, Fan the Flames doubles it, Everburn stops it fading, Pyre hits for twice the burn. **Arcana**: Arcane Bolt, Mana Surge and Mana Font bank energy for Meteor, and Echo plays the next card twice. **Hoarfrost**: Frost Bolt, Blizzard and Permafrost blunt enemy attacks, Ice Wall turns frost into block, Shatter cashes it in.
 - Thief. **Blades**: Blade Fan adds free Thrown Knives, which feed Sleight of Hand, Thousand Cuts and Grand Finale. **Shadow**: Sly cards like Caltrops and Hidden Cache fire when discarded, Tumble and Calculated Gamble discard on purpose, Cutpurse deals damage on every discard. **The Mark**: Mark adds damage to every hit, so Death Blossom's six hits and thrown knives scale with it.
 
+## Hero abilities
+
+Each hero has a combat ability with its own control in a row under the arena, marked with the hero’s emblem. Tap it, or Tab to it and press Enter, to open the choices. Nothing is spent until you pick one, and Cancel or Escape closes the list. Abilities cost no energy, and each hero can use one per turn.
+
+- **Knight: Resolve.** In the enemy phase, after frost, every 4 damage your block absorbs earns 1 Resolve. Up to 3 leftover damage carries to the next enemy phase, shown as Deflect on the control. Resolve caps at 6 and lasts the whole fight. Winged Keep spends 2 Resolve for 4 block. Lion’s Answer spends 5 Resolve to deal 12 damage to one enemy.
+- **Wizard: Spellweaving.** A Wizard Fire, Arcane or Frost card primes its school. Another card of the same school keeps it primed, and a card of a different school weaves a spell. The Wizard holds one spell at a time, and it waits, across turns too, until it is cast. Casting clears the school, and a new pair starts next turn. Strikes, Guards and Bestiary cards neither prime nor interrupt. Sunfire (Fire + Arcane) applies 5 burn. Moonice (Arcane + Frost) gives 6 block and applies 3 frost. Twin Serpents (Fire + Frost) deals 8 damage, then applies 2 frost if the enemy survives. Each Wizard card in the hand shows the school it primes or the spell it would weave.
+- **Thief: Combo.** Each card played from the hand adds 1 Combo, up to 5, including 0-cost cards and Thrown Knives. Combo expires at the end of the turn. Picklock (2 Combo) draws a card, Slip Away (3) gives 6 block and Falcon’s Fall (5) deals 10 Pierce damage. Each one spends the whole chain, and Combo stops building for the rest of that turn. Picklock is unavailable with a full hand or when the draw and discard piles are both empty. Sleight of Hand works as before and doesn’t interact with Combo.
+
+Shared rules:
+
+- Abilities aren’t cards. They don’t trigger or use up Echo, the Mirror of Echoes, Sleight of Hand, powers, attack counters, or draw and discard effects, and Bastion Bracer doesn’t add to their block. Picklock’s draw is an ordinary draw. Relics that react to applying burn or frost (Ember Censer, Rime Locket) still apply.
+- Last Laugh, Sly discards and copies from Echo or the Mirror of Echoes don’t build Combo or prime a school.
+- Ability attacks go through the normal hit once: Valor, Mark and the Fire Opal add to them, and armor and a raised pavise stop them as usual. Falcon’s Fall pierces both. Sunfire and Moonice affect the current target. Each choice shows its target, the damage after armor and the enemy’s new intent before you commit.
+- An ability that defeats the last enemy ends the fight with the usual single reward. The control locks while an ability resolves, so a resource can’t be spent twice. Every resource resets when a fight starts, including a fight restored from a save. Abilities never change the deck or the save.
+
+### Ability balance
+
+The numbers in assets/expansion/hero-arts.md were a starting point. A simulated player ran full runs at ascension 0 with the abilities on and off. With the abilities off it won 37% of runs as the Knight, 28% as the Wizard and 42% as the Thief (300 runs each). With the brief’s numbers the Knight rose to 58%, the Wizard to 39% and the Thief to 51% (150 runs each). The Knight earned Resolve fast and fired Lion’s Answer most turns it could, while 3 burn or 4 block was worth less than a card for the Wizard.
+
+The shipped values: the Knight earns 1 Resolve per 4 absorbed (from 3), Winged Keep gives 4 block (from 5) and Lion’s Answer costs 5 Resolve (from 4). Sunfire applies 5 burn (from 3), Moonice gives 6 block and 3 frost (from 4 and 2), and Twin Serpents deals 8 and applies 2 frost (from 5 and 1). The Thief’s numbers are unchanged. With these the simulated player wins 53% as the Knight, 42% as the Wizard and 53% as the Thief (300 runs each), so each ability adds 11 to 16 points. The simulated player never saves a primed school or a Combo chain for a better turn, so a person should get more out of Spellweaving and Combo than it does. All of these numbers live in `artNums` in game.js.
+
 ## Rarity and illumination
 
 Cards are Common, Uncommon or Rare. Duels lean toward commons, elites toward uncommons, and bosses offer only rares. Every card has an illuminated version, shown with a + and a green name, that improves its numbers or lowers its cost. Abbeys, the Old Illuminator and the Wayside Shrine illuminate cards.
@@ -83,7 +104,7 @@ The card and relic illustrations use row-major CSS sprite sheets. The original c
 
 ## Card art
 
-Use one legible action per miniature. Keep the flat profile, sparse brown pen lines and muted pigment of the manuscript drawings. Reserve lettering, energy costs and effects for HTML. Check grips, limbs, figure silhouettes and sheet edges at phone size before committing a new card. Run `python build.py` from this directory to export the standalone game one directory up. It also embeds the expansion images the game uses: the Guard Post, Crypt, Court and boss fighters, combat.webp, crypt-court.webp and three-challengers.webp.
+Use one legible action per miniature. Keep the flat profile, sparse brown pen lines and muted pigment of the manuscript drawings. Reserve lettering, energy costs and effects for HTML. Check grips, limbs, figure silhouettes and sheet edges at phone size before committing a new card. Run `python build.py` from this directory to export the standalone game one directory up. It also embeds the expansion images the game uses: the Guard Post, Crypt, Court and boss fighters, combat.webp, crypt-court.webp, three-challengers.webp, hero-arts.webp (the ability tiles, one row per hero) and manuscript.webp (the hero emblems in its top row).
 
 The 36 strategy cards use six sheets, assets/strategies1.webp to strategies6.webp, each 1536 × 1024 with a 3 × 2 grid read left to right, the same layout as marginalia.webp. The `plates` array in game.js lists which card sits in each cell. Replace a sheet with a new painting in the same layout to restyle its six cards without touching the code.
 

@@ -85,6 +85,107 @@ const guardFor=e=>foes.find(g=>g!==e&&g.hp>0&&g.raised)
 function retarget(){if(!T||T.hp<=0)T=alive()[0]||T;return T}
 // Per-fight state for group encounters: the Cantor's single raise and the Passing Bell.
 let raise='none',bellRung=false,uidNext=0,scaling={},graceOpen=false
+// Hero arts: each hero's own combat ability. Rows of hero-arts.webp: Knight 0%, Wizard 50%, Thief 100%.
+// The top row of manuscript.webp holds the three hero emblems.
+const heroArts=[
+ {name:'Resolve',hint:'Block a blow. Spend Resolve to hold the line or save it for a counterattack.',col:'0%'},
+ {name:'Spellweaving',hint:'Play two different schools to weave a spell. Your first school stays with you between turns.',col:'50%'},
+ {name:'Combo',hint:'Spend early for a card or defense, or play five cards for a piercing strike.',col:'100%'}
+]
+// Every number the abilities use, in one place for tuning. The brief proposed per 3, Winged Keep 5, Lion’s Answer 4 Resolve,
+// Sunfire 3, Moonice 4 block + 2 frost and Twin Serpents 5 + 1 frost; these are the playtested values (see README).
+const artNums={per:4,cap:6,keepCost:2,keep:4,answerCost:5,answer:12,sunfire:5,moonBlock:6,moonFrost:3,serpents:8,serpentFrost:2,pick:2,slipAt:3,slip:6,falconAt:5,falcon:10}
+const schools={fire:'Fire',arcane:'Arcane',frost:'Frost'}
+const weaves={'arcane+fire':'sunfire','arcane+frost':'moonice','fire+frost':'serpents'}
+const spells={sunfire:['Sunfire','0%','Fire + Arcane'],moonice:['Moonice','50%','Arcane + Frost'],serpents:['Twin Serpents','100%','Fire + Frost']}
+// Named skill, not art: the offline build already uses art for its embedded images.
+let skill={}
+function freshArts(){skill={resolve:0,carry:0,primed:null,spell:null,cast:false,combo:0,spent:false,used:false}}
+// Builds resources from a card played from the hand, once, after it resolves. Copies and Last Laugh don't count.
+function noteArt(c){
+  if(heroIndex===2&&!skill.spent)skill.combo=Math.min(artNums.falconAt,skill.combo+1)
+  if(heroIndex===1&&c.h===1&&schools[c.s]&&!skill.spell&&!skill.cast){
+    if(!skill.primed)skill.primed=c.s
+    else if(skill.primed!==c.s)skill.spell=weaves[[skill.primed,c.s].sort().join('+')]
+  }
+}
+// What an attack from an ability would do to the current target, before it happens.
+function aimFor(pierce){return (!pierce&&guardFor(retarget()))||T}
+function foresee(base,pierce){
+  const t=aimFor(pierce),opal=has('opal')?Math.floor(t.burn/4):0,raw=Math.max(0,base+valor+t.mark+opal)
+  const dmg=pierce?raw:Math.max(0,raw-t.armor)
+  const notes=[t!==T&&'the pavise takes it',!pierce&&t.armor&&Math.min(raw,t.armor)+' absorbed by armor',dmg>=t.hp&&'defeats it',
+    !pierce&&t.o.knight&&t.armor>0&&raw>=t.armor&&intentOf(t)[0]==='Raven Guard'&&!t.broken&&'breaks the raven guard: Open Steel '+t.steelLow[1]]
+  return `${dmg} damage to ${t.name}${notes.filter(Boolean).length?' ('+notes.filter(Boolean).join(', ')+')':''}`
+}
+function frostNote(t,k){const [label,n]=intentOf(t);if(!n)return '';const now=swingOf(t);return ` · ${label} ${now} → ${Math.max(0,now-k)}`}
+// Ability attacks use the normal hit path once: Valor, Mark and the Fire Opal count; Sleight, Echo and powers don't.
+function artStrike(base,pierce){
+  const aim=retarget(),t=aimFor(pierce)
+  T=t;piercing=!!pierce;sleight=0
+  const before=Math.max(0,t.hp);hit(base);piercing=false
+  T=aim.hp>0?aim:T
+  return {t,dealt:before-Math.max(0,t.hp)}
+}
+function artOptions(){
+  // Abilities aren't cards, so Bastion Bracer (block from a card) doesn't add to their block.
+  const ready=!skill.used
+  if(heroIndex===0)return [
+    {name:'Winged Keep',col:'50%',need:artNums.keepCost+' Resolve',ok:ready&&skill.resolve>=artNums.keepCost,
+     preview:`Gain ${artNums.keep} block now`,mv:'wall',run:()=>{skill.resolve-=artNums.keepCost;block+=artNums.keep}},
+    {name:'Lion’s Answer',col:'100%',need:artNums.answerCost+' Resolve',ok:ready&&skill.resolve>=artNums.answerCost,
+     preview:'Deal '+foresee(artNums.answer),mv:'lance',run:()=>{skill.resolve-=artNums.answerCost;return artStrike(artNums.answer)}}]
+  if(heroIndex===1)return Object.entries(spells).map(([id,[name,col,recipe]])=>({name,col,need:recipe,ok:ready&&skill.spell===id,
+     preview:id==='sunfire'?`Apply ${artNums.sunfire+(has('censer')?2:0)} burn to ${retarget().name} (burn ${T.burn} → ${T.burn+artNums.sunfire+(has('censer')?2:0)})`:
+       id==='moonice'?`Gain ${artNums.moonBlock} block and apply ${artNums.moonFrost} frost to ${retarget().name}${frostNote(T,artNums.moonFrost)}`:
+       'Deal '+foresee(artNums.serpents)+`, then ${artNums.serpentFrost} frost if it survives`+frostNote(aimFor(false),artNums.serpentFrost),
+     mv:id==='sunfire'?'burn':id==='moonice'?'moon':'fire',
+     run:()=>{skill.spell=null;skill.primed=null;skill.cast=true
+       if(id==='sunfire'){addBurn(artNums.sunfire);return {t:T}}
+       if(id==='moonice'){block+=artNums.moonBlock;addFrost(artNums.moonFrost);return {t:T}}
+       const r=artStrike(artNums.serpents);if(r.t.hp>0)addFrost(artNums.serpentFrost,r.t);return r}}))
+  const full=hand.length>=10,empty=!pile.length&&!discard.length
+  return [
+    {name:'Picklock',col:'0%',need:artNums.pick+' Combo',ok:ready&&!skill.spent&&skill.combo>=artNums.pick&&!full&&!empty,why:full?'Your hand is full':empty?'No cards left to draw':'',
+     preview:'Draw 1 card',mv:'dodge',run:()=>{skill.combo=0;skill.spent=true;drawN(1)}},
+    {name:'Slip Away',col:'50%',need:artNums.slipAt+' Combo',ok:ready&&!skill.spent&&skill.combo>=artNums.slipAt,preview:`Gain ${artNums.slip} block`,mv:'dodge',run:()=>{skill.combo=0;skill.spent=true;block+=artNums.slip}},
+    {name:'Falcon’s Fall',col:'100%',need:artNums.falconAt+' Combo',ok:ready&&!skill.spent&&skill.combo>=artNums.falconAt,preview:'Pierce. Deal '+foresee(artNums.falcon,true),mv:'dive',run:()=>{skill.combo=0;skill.spent=true;return artStrike(artNums.falcon,true)}}]
+}
+function artStatus(){
+  const N=artNums
+  if(heroIndex===0)return {main:`Resolve ${skill.resolve}/${N.cap}`,sub:skill.resolve>=N.answerCost?'Lion’s Answer ready':skill.resolve>=N.keepCost?`Winged Keep ready · Lion’s Answer at ${N.answerCost}`:`Winged Keep at ${N.keepCost}`,cue:`Deflect ${skill.carry}/${N.per}`}
+  if(heroIndex===1)return {main:skill.spell?spells[skill.spell][0]+' ready':skill.primed?schools[skill.primed]+' primed':'No school primed',
+    sub:skill.spell?'Cast it at any time':skill.cast?'A new pair starts next turn':skill.primed?'Play a different school to weave':'Play a Fire, Arcane or Frost card'}
+  return {main:skill.spent?'Combo spent':`Combo ${skill.combo}/${N.falconAt}`,sub:skill.spent?'Builds again next turn':skill.combo>=N.falconAt?'Falcon’s Fall ready':skill.combo>=N.slipAt?`Slip Away ready · Falcon’s Fall at ${N.falconAt}`:skill.combo>=N.pick?`Picklock ready · Slip Away at ${N.slipAt}`:`Picklock at ${N.pick}`}
+}
+// The control by the hero. It never spends on its own: it opens the choices.
+function artControl(){
+  const h=heroArts[heroIndex],st=artStatus()
+  const cue=heroIndex===0?`<span class="art-cue" style="background-position:0% 0%" aria-hidden="true"></span>`:''
+  return `<button class="art-control ${skill.used?'used':''}" data-action="arts" aria-label="${h.name}: ${st.main}. ${st.sub}.${st.cue?' '+st.cue+' toward the next point.':''}${skill.used?' Used this turn.':''} Open hero actions."><span class="hero-emblem" style="background-position:${h.col} 0%" aria-hidden="true"></span><span class="art-text"><b>${st.main}</b><small>${skill.used?'Used this turn':st.sub}</small></span>${cue}${st.cue?`<span class="art-carry">${st.cue}</span>`:''}</button>`
+}
+function openArts(){
+  if(phase!=='battle'||resolving)return
+  const h=heroArts[heroIndex],row=['0%','50%','100%'][heroIndex]
+  show(`<h2>${h.name}</h2><p>${h.hint}</p><p><b>${artStatus().main}</b>${skill.used?' · You have used an ability this turn.':''}</p><div class="art-options">`+artOptions().map((o,k)=>
+    `<button class="route art-option" data-action="useart" data-index="${k}" ${o.ok?'':'disabled'} aria-label="${o.name}, needs ${o.need}. ${o.preview}.${o.ok?'':' Not available'+(o.why?': '+o.why:'')+'.'}"><span class="art-tile" style="background-position:${o.col} ${row}" aria-hidden="true"></span><span><b>${o.name}</b> · ${o.need}<br>${o.preview}${!o.ok&&o.why?`<br><i>${o.why}</i>`:''}</span></button>`).join('')+
+    `</div><button class="action" data-action="close">Cancel</button>`)
+}
+async function useArt(k){
+  const opt=artOptions()[k]
+  if(phase!=='battle'||resolving||!opt||!opt.ok)return
+  if(modal.open)modal.close()
+  skill.used=true;fallNote=''
+  const was={block,cards:hand.length},aim=retarget(),statusWas=[aim.burn,aim.frost]
+  const r=opt.run()||{}
+  const t=r.t||aim
+  const parts=[r.dealt&&r.dealt+' damage to '+t.name,block>was.block&&'+'+(block-was.block)+' block',t.burn>statusWas[0]&&t===aim&&'+'+(t.burn-statusWas[0])+' burn',t.frost>statusWas[1]&&t===aim&&'+'+(t.frost-statusWas[1])+' frost',hand.length>was.cards&&'+1 card']
+  log=opt.name+' · '+parts.filter(Boolean).join(' · ')+fallNote
+  fx={uid:t.uid,swing:0}
+  await resolveMove(opt.mv,r.dealt||0,Math.max(0,block-was.block),0,0)
+  if(!alive().length)return win()
+  retarget();render()
+}
 const liveRats=()=>alive().filter(e=>e.o.vanish).length
 function chooseIntent(e){
   if(e.o.raiser&&raise==='pending'){raise='due';return ['Raise Dead',0,'raise']}
@@ -216,7 +317,7 @@ function show(html){
   modal.showModal()
   modal.scrollTop=0
 }
-document.querySelector('#help').onclick=()=>show('<h2>How to play</h2><p>Choose a hero and follow the gold-rimmed stops up the map to defeat the guardian of the King’s Road, then take the Crown Road to its master. The map shows which boss waits at the end of each road. Tap a card to play it. The red tab shows its energy cost. You get 3 energy each turn.</p><p>Check the enemy’s next attack. Block absorbs damage for one turn. Burn hurts the enemy before it attacks, then drops by 1.</p><p>End your turn to discard your hand and draw five more. The discard pile reshuffles when needed. Win a duel for gold and a card. Elites also grant relics. Visit abbeys to heal, erase a card or illuminate one. Vaults offer relics and scribes offer free cards. Merchants sell cards, relics and erasures for gold, and wayside stops hold small stories with choices. Your run saves after every stop, so you can close the page and continue later.</p><p>When more than one enemy appears, tap an enemy, or Tab to it and press Enter, to aim your attacks. Arrow keys switch targets. A raised pavise sends attacks on the guard’s allies to the guard; Pierce gets past it and Cleave hits every enemy. Each enemy shows its intent for the turn; a Bone Cantor spends a turn raising its fallen Levy unless you stop it, and the Rat King’s court flees when he falls.</p><p>Each hero drafts only their own cards, built around three strategies. Mix them: the strongest decks join two together.</p>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'.</b> '+v+'</p>').join(''))
+document.querySelector('#help').onclick=()=>show('<h2>How to play</h2><p>Choose a hero and follow the gold-rimmed stops up the map to defeat the guardian of the King’s Road, then take the Crown Road to its master. The map shows which boss waits at the end of each road. Tap a card to play it. The red tab shows its energy cost. You get 3 energy each turn.</p><p>Check the enemy’s next attack. Block absorbs damage for one turn. Burn hurts the enemy before it attacks, then drops by 1.</p><p>End your turn to discard your hand and draw five more. The discard pile reshuffles when needed. Win a duel for gold and a card. Elites also grant relics. Visit abbeys to heal, erase a card or illuminate one. Vaults offer relics and scribes offer free cards. Merchants sell cards, relics and erasures for gold, and wayside stops hold small stories with choices. Your run saves after every stop, so you can close the page and continue later.</p><p>When more than one enemy appears, tap an enemy, or Tab to it and press Enter, to aim your attacks. Arrow keys switch targets. A raised pavise sends attacks on the guard’s allies to the guard; Pierce gets past it and Cleave hits every enemy.</p><p>Each hero has an ability beside their portrait, used once per turn at no energy cost: the Knight spends Resolve earned by blocking blows, the Wizard casts a spell woven from two schools of magic, and the Thief spends the Combo built by playing cards. Tap it to see the choices.</p><p>Each enemy shows its intent for the turn; a Bone Cantor spends a turn raising its fallen Levy unless you stop it, and the Rat King’s court flees when he falls.</p><p>Each hero drafts only their own cards, built around three strategies. Mix them: the strongest decks join two together.</p>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'.</b> '+v+'</p>').join(''))
 document.querySelector('#home').onclick=()=>{
   if(resolving)return
   if(!['title','menu','finished'].includes(phase)) show('<p>Abandon this run?</p><button data-action="abandon">Return to title</button> ')
@@ -226,7 +327,7 @@ function menu(){
   phase='menu'
   main.innerHTML='<small>The Dragon Chronicle</small><h1>Choose your champion</h1><p>Follow the King’s Road and reclaim the royal manuscript.'+(saved()?' Starting a new tale replaces the one in progress.':'')+'</p><div class="grid">'+heroes.map(([name,max,color,trait,desc],i)=>{
     const top=unlocked(i),lvl=Math.min(chosenAsc(i),top)
-    return `<div class="pick"><button class="hero paper" style="--color:${color}" data-action="start" data-index="${i}"><span class="portrait"><img src="assets/${name.toLowerCase()}.webp" alt=""></span><h2>${name}</h2><small>${trait} · ${max} HP</small><span>${desc}</span><em class="ways">${heroes[i][7].map(s=>s[1]).join(' · ')}</em></button>`+
+    return `<div class="pick"><button class="hero paper" style="--color:${color}" data-action="start" data-index="${i}"><span class="portrait"><img src="assets/${name.toLowerCase()}.webp" alt=""></span><h2>${name}</h2><small>${trait} · ${max} HP</small><span>${desc}</span><em class="ways">${heroes[i][7].map(s=>s[1]).join(' · ')}</em><span class="hero-art"><span class="hero-emblem" style="background-position:${heroArts[i].col} 0%" aria-hidden="true"></span><span><b>${heroArts[i].name}</b><br>${heroArts[i].hint}</span></span></button>`+
     (top?`<div class="ascend"><button data-action="ascdown" data-index="${i}" ${lvl?'':'disabled'} aria-label="Lower ascension">◀</button><span>Ascension ${lvl}</span><button data-action="ascup" data-index="${i}" ${lvl<top?'':'disabled'} aria-label="Raise ascension">▶</button></div><p class="asctext">${lvl?ascensions[lvl-1]+(lvl>1?' Plus every lower level.':''):'No ascension. Win at the highest level you have unlocked to climb.'}</p>`:'')+'</div>'}).join('')+'</div><button class="action" data-action="archive">Browse cards &amp; relics</button>'
 }
 function start(i){
@@ -259,7 +360,7 @@ function fight(){
   block=0
   const members=groups[node.enemy]?groups[node.enemy].members:[node.enemy]
   scaling={scale:stage===2?0:node.r,bump:[asc>=2?1:0,asc>=7?2:0,asc>=10?3:0][stage],tough:[1,asc>=1?1.15:1,asc>=3?1.15:1][stage],many:members.length>1}
-  uidNext=0;raise='none';bellRung=false;fallNote='';graceOpen=false
+  uidNext=0;raise='none';bellRung=false;fallNote='';graceOpen=false;freshArts()
   foes=members.map(id=>makeFoe(id,true))
   T=foes[0];fallen=null;turn=0
   valor=has('lion')?2:0;lost=nextEnergy=0;echo=0;mirror=has('mirror')
@@ -269,6 +370,7 @@ function fight(){
 }
 function begin(){
   turn++;played=0;attacks=0;echo=0;myTurn=true;thorned=false
+  skill.used=false;skill.combo=0;skill.spent=false;skill.cast=false
   energy=turnEnergy=3+P.font+(turn===1&&has(7)?1:0)+nextEnergy;nextEnergy=0
   if(!P.fortress)block=has('rampart')?Math.min(block,10):0
   block+=(has(0)?2:0)+(turn===1&&has(3)?6:0)
@@ -312,7 +414,10 @@ function addMark(n,e=T){if(n>0)e.mark+=n+(has('barb')?1:0)}
 function lose(n){const taken=Math.max(0,Math.min(n,hp-1));hurt(taken);return taken}
 function hurt(n){
   if(!n)return
-  hp-=n;lost+=n;valor+=P.bloodvow
+  hp-=n
+  // Outside a fight (wayside events) HP loss is only HP loss: no fight state exists yet.
+  if(phase!=='battle')return
+  lost+=n;valor+=P.bloodvow
   if(has('heart'))pierce(3)
   if(myTurn&&has('thorns')&&!thorned){thorned=true;drawN(1)}
 }
@@ -489,6 +594,7 @@ function cast(i){
   const dealt=was.life-sumHP(),e=struck
   const delta=(n,label)=>n>0&&'+'+n+' '+label
   log=c.n+(times>1?' (twice)':'')+(guard?' · the pavise takes it':'')+(c.cleave&&foes.length>1?' · every enemy':'')+' · '+[absorbed&&absorbed+' absorbed',dealt>0&&dealt+' damage',delta(block-was.block,'block'),delta(hp-was.hp,'HP'),hp<was.hp&&'−'+(was.hp-hp)+' HP',delta(e.burn-was.burn,'burn'),delta(e.frost-was.frost,'frost'),delta(e.mark-was.mark,'Mark'),delta(valor-was.valor,'Valor'),delta(energy-was.energy,'energy'),delta(hand.length-was.cards,hand.length-was.cards===1?'card':'cards'),c.k==='power'&&'Power active'].filter(Boolean).join(' · ')+fallNote+(raise==='pending'&&aim.o.corpse&&aim.hp<=0?' The Cantor begins a raising chant.':'')+(struck.o.king&&struck.hp<=0&&foes.some(f=>f.fled)?' The court scatters.':'')
+  if(!c.laugh)noteArt(c)
   return {c,dealt,struck,was,aim}
 }
 // Which enemy an animation starts from or flies toward, and the acting enemy's swing.
@@ -506,6 +612,7 @@ async function endTurn(){
   if(!alive().length)return win()
   myTurn=false
   const notes=[]
+  let soaked=0
   // Enemies summoned or raised during this phase are fresh: they wait until the next round to act.
   for(const e of foes.slice()){
     if(e.hp<=0||e.fresh)continue
@@ -517,6 +624,7 @@ async function endTurn(){
     if(e.hp<=0){notes.push(many+'burned down.'+(e.o.king&&foes.some(f=>f.fled)?' The court scatters.':''));if(!alive().length)return win();continue}
     const [label,amount,move]=intentOf(e)
     const swing=swingOf(e),loss=Math.max(0,swing-block)
+    soaked+=Math.min(block,swing)
     block=Math.max(0,block-swing)
     const drain=move==='drain'?Math.min(loss,e.o.drain||4,e.max-e.hp):0
     e.armor=move==='fortify'?(e.o.armor||8):move==='protect'&&!foes.some(f=>f!==e&&f.hp>0)?6:0
@@ -541,7 +649,9 @@ async function endTurn(){
     if(!alive().length)return win()
   }
   if(!alive().length)return win()
-  log=(sly>0?'Discards dealt '+sly+'. ':'')+notes.map(n=>n[0].toUpperCase()+n.slice(1)).join(' ')+fallNote
+  let deflect=''
+  if(heroIndex===0&&soaked){const total=skill.carry+soaked,earned=Math.floor(total/artNums.per),was=skill.resolve;skill.carry=total%artNums.per;skill.resolve=Math.min(artNums.cap,skill.resolve+earned);if(skill.resolve>was)deflect=` Deflect: +${skill.resolve-was} Resolve.`}
+  log=(sly>0?'Discards dealt '+sly+'. ':'')+notes.map(n=>n[0].toUpperCase()+n.slice(1)).join(' ')+fallNote+deflect
   retarget()
   begin()
 }
@@ -549,7 +659,10 @@ function card(id,i,action='play',note=''){
   const c=cd(id),way=c.s==='bestiary'?'Bestiary':c.s==='wager'?'The Jester’s wager':c.h>=0&&heroes[c.h][7].find(s=>s[0]===c.s)[1]
   const tag=[way,c.r!=='b'&&`<span class="rar-${c.r}">${rarities[c.r]}</span>`].filter(Boolean).join(' · ')
   const kw=c.cleave?icon('cleave','Cleave'):c.pierce?icon('pierce','Pierce'):''
-  const face=`<span class="cost" aria-label="${c.c} energy">${c.c}</span>${miniature(id)}<b>${c.n}</b><span class="effects">${tag?`<i class="way">${tag}</i>`:''}${kw}${c.t}</span>${note}`
+  // Spellweaving: show what this card would do to the primed school before it is played.
+  const weave=action==='play'&&phase==='battle'&&heroIndex===1&&c.h===1&&schools[c.s]&&!skill.spell&&!skill.cast?
+    `<span class="weave">${!skill.primed?'Primes '+schools[c.s]:skill.primed===c.s?'Keeps '+schools[c.s]+' primed':'Weaves '+spells[weaves[[skill.primed,c.s].sort().join('+')]][0]}</span>`:''
+  const face=`<span class="cost" aria-label="${c.c} energy">${c.c}</span>${miniature(id)}<b>${c.n}</b><span class="effects">${tag?`<i class="way">${tag}</i>`:''}${kw}${c.t}</span>${weave}${note}`
   const cls=`paper card ${c.k} ${c.plus?'plus':''} r-${c.r}`
   if(action==='read')return `<div class="${cls}">${face}</div>`
   const off=(action==='play'&&c.c>energy)||(action==='buy'&&note.includes('sold'))
@@ -609,7 +722,7 @@ function render(){
   const forecast=team?`<div class="forecast">Enemies will deal ${incoming}${block&&incoming?` · your block stops ${Math.min(block,incoming)}`:''} · you take ${through}${doomed.length?` · burn will finish ${doomed.join(' and ')}`:''}</div>`:''
   main.innerHTML=`${bar()}
   <section class="arena paper row ${team?'team':''}">${unit(hero[0],hero[0].toLowerCase(),hp,maxHP,block+' block',mine)}<div class="foes">${foes.map(foeUnit).join('')}</div></section>
-  ${forecast}<div class="row"><strong>${energy}/${turnEnergy} energy</strong><span>Turn ${turn} · Draw ${pile.length} · Discard ${discard.length}</span><button class="action" data-action="end">End turn</button></div>
+  <div class="art-row">${artControl()}</div>${forecast}<div class="row"><strong>${energy}/${turnEnergy} energy</strong><span>Turn ${turn} · Draw ${pile.length} · Discard ${discard.length}</span><button class="action" data-action="end">End turn</button></div>
   <div id="log" aria-live="polite">${log}</div><div class="hand">${hand.map((id,i)=>card(id,i)).join('')||'End your turn to draw more cards.'}</div>`
 }
 function inspect(){
@@ -745,7 +858,7 @@ function relicTile(id,note=''){
   return `<div class="relic">${relicIcon(id)}<div><b>${r[0]}</b>${way?` <i class="way">${heroes[r[2]][0]} · ${way}</i>`:''}${r[5]?` <i class="way">${r[5].from}</i>`:''}<br>${r[1]}${note}</div></div>`
 }
 function bar(){
- return `<div class="row nav"><strong>${hero[0]} · ${hp}/${maxHP} HP · ${gold} gold</strong><button data-action="deck">Deck (${deck.length})</button><button data-action="relics">Relics (${owned.length})</button></div>`
+ return `<div class="row nav"><strong><span class="hero-emblem bar-emblem" style="background-position:${heroArts[heroIndex].col} 0%" aria-hidden="true"></span>${hero[0]} · ${hp}/${maxHP} HP · ${gold} gold</strong><button data-action="deck">Deck (${deck.length})</button><button data-action="relics">Relics (${owned.length})</button></div>`
 }
 
 // Map
@@ -1040,7 +1153,7 @@ function pickAsc(h,step){const a=store.get(ASC)||{};a.pick=a.pick||{};a.pick[h]=
 // A single listener also handles controls created after a screen change.
 const actions = new Map(Object.entries({
   menu, archive, bestiary, start, play, take, visit, claim, forget, gild, buy, choose, resume,
-  pick: picked, target: aimAt, end: endTurn, deck: inspect, buyrelic: buyRelic, erasebuy: eraseBuy,
+  pick: picked, target: aimAt, end: endTurn, arts: openArts, useart: useArt, deck: inspect, buyrelic: buyRelic, erasebuy: eraseBuy,
   pickskip: () => { if (phase==='pick') { phase='busy'; picking.back() } },
   leave: () => phase==='shop' && chart(),
   onward: () => ['act','event-done'].includes(phase) && chart(),

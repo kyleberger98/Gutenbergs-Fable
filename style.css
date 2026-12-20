@@ -274,3 +274,34 @@ button.unit.foe:focus-visible{outline:3px dashed #254c72;outline-offset:3px}
 @media(max-width:720px){
  .unit.foe .tells{top:30px;width:62%}
 }
+/* Hero arts: emblems from manuscript.webp (top row), actions from hero-arts.webp. Full squares, no cropping. */
+.hero-emblem{display:inline-block;flex:none;width:34px;aspect-ratio:1;background:url(assets/expansion/manuscript.webp) no-repeat 0 0/300% 300%;border-radius:6px;vertical-align:middle}
+.bar-emblem{width:22px;margin-right:6px}
+.hero-art{display:flex;align-items:center;gap:8px;text-align:left;margin-top:10px;font-size:14px;line-height:1.3}
+.hero-art .hero-emblem{width:44px}
+.art-tile,.art-cue{display:block;flex:none;aspect-ratio:1;background:url(assets/expansion/hero-arts.webp) no-repeat 0 0/300% 300%}
+.art-control{display:flex;align-items:center;gap:6px;width:100%;margin:6px auto 0;padding:5px 8px;border:2px solid #a67b43;border-radius:8px;background:#fff1c9;color:#4a2414;text-align:left;font-size:14px;line-height:1.2;box-shadow:0 2px 4px #0003}
+.art-control .art-text{display:flex;flex-direction:column;flex:1;min-width:0}
+.art-control small{display:block;font:normal 12px Georgia;letter-spacing:0;text-transform:none;color:#6b4a2a}
+.art-control .art-cue{width:30px;border-radius:50%}
+.art-control .art-carry{font-size:11px;color:#6b4a2a;white-space:nowrap}
+.art-control.used{opacity:.75}
+.art-control:focus-visible{outline:3px dashed #254c72;outline-offset:3px}
+.art-options{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+.art-option{display:flex;align-items:center;gap:10px;color:#ffeac1}
+.art-option:disabled{opacity:.5;cursor:default}
+.art-option .art-tile{width:64px;border-radius:8px;background-color:#f7e6be}
+dialog .art-option{color:#ffeac1}
+.card .weave{display:block;margin-top:4px;font-size:12px;font-style:italic;color:#2c4675;border-top:1px dashed #b99a70;padding-top:3px}
+@media(max-width:720px){
+ .art-control{font-size:12px;padding:4px 5px;gap:4px}
+ .art-control small{font-size:10px}
+ .art-control .hero-emblem{width:26px}
+ .art-control .art-cue{width:22px}
+ .art-control .art-carry{display:none}
+ .hero-art{font-size:12px}
+ .card .weave{font-size:10px}
+}
+.art-row{display:flex;justify-content:flex-start;margin:-8px 0 8px}
+.art-row .art-control{width:auto;max-width:min(420px,100%);margin:0}
+@media(max-width:720px){.art-row{margin:-4px 0 6px}.art-row .art-control{max-width:100%;width:100%}.art-control .art-carry{display:inline}}
