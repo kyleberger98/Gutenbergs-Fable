@@ -13,97 +13,127 @@ const heroes=[
     ['shadow','Shadow','Profit from the cards you never play.'],
     ['mark','The Mark','Mark the target so every hit bites deeper.']]]
 ]
-// Each intent gives its label, base damage and animation.
+// Each beast: name, HP, intents (label, base damage, animation), tip, options.
+// Options: art (sprite to show), elder (darker second-act variant), armor (Fortify), drain (Tithe heal cap).
 const beasts={
  wolf:['Briar Wolf',44,[['Claw',9,'claw'],['Bite',13,'claw'],['Snap',7,'claw']],'Its bite is strongest on the second turn.'],
  hare:['Hedge Bowman',36,[['Bolt',14,'boltShot'],['Reload',0,'reload'],['Volley',17,'volley']],'Block the first bolt. Strike while he reloads.'],
  boar:['Bramble Boar',52,[['Paw ground',0,'windup'],['Charge',21,'charge'],['Tusk',10,'gore']],'It paws the earth before a heavy charge.'],
  goose:['Pike Goose',42,[['Jab',7,'thrust'],['Thrust',10,'thrust'],['Skewer',17,'thrust']],'Each thrust grows stronger until the third.'],
- axeman:['Crown Axeman',68,[['Axe',14,'axe'],['Hook',9,'axe'],['Cleave',19,'axe']],'His third blow is the one to guard.'],
- snail:['Siege Snail',72,[['Fortify',0,'fortify'],['Boulder',23,'stone'],['Crush',14,'charge']],'Raises 8 armor for the turn after Fortify. Burn passes through.'],
- bishop:['Hollow Bishop',59,[['Tithe',11,'drain'],['Judgment',19,'lightning'],['Tithe',11,'drain']],'Tithe heals him for up to 4 damage that gets past your block.'],
- griffin:['Redwing',65,[['Talons',17,'claw'],['Ascend',0,'rise'],['Dive',30,'dive']],'Redwing takes flight before diving. Save your strongest defense for the landing.'],
- dragon:['The Crown Eater',100,[['Fire',16,'breath'],['Bite',22,'claw'],['Claw',11,'claw'],['Inferno',26,'breath']],'The fourth attack is a blast of fire.']
+ axeman:['Crown Axeman',62,[['Axe',14,'axe'],['Hook',9,'axe'],['Cleave',19,'axe']],'His third blow is the one to guard.'],
+ snail:['Siege Snail',66,[['Fortify',0,'fortify'],['Boulder',23,'stone'],['Crush',14,'charge']],'Raises 8 armor for the turn after Fortify. Burn passes through.'],
+ bishop:['Hollow Bishop',54,[['Tithe',11,'drain'],['Judgment',19,'lightning'],['Tithe',11,'drain']],'Tithe heals him for up to 4 damage that gets past your block.'],
+ redwing:['Redwing, Queen of the Eyrie',88,[['Talons',13,'claw'],['Ascend',0,'rise'],['Dive',25,'dive'],['Rake',10,'claw']],'She takes flight before every dive. Hold your strongest defense for the landing.',{art:'griffin'}],
+ dragon:['The Crown Eater',120,[['Fire',15,'breath'],['Bite',20,'claw'],['Claw',11,'claw'],['Inferno',25,'breath']],'The fourth attack is a blast of fire.']
 }
-const ranks={battle:['wolf','hare','boar','goose'],elite:['axeman','snail','bishop','griffin'],boss:['dragon']}
+// Second-act beasts reuse first-act art with a darker treatment and stronger numbers.
+function elder(id,base,name,tip,o={}){
+ const [,hp,hits]=beasts[base]
+ beasts[id]=[name,Math.round(hp*1.25),hits.map(([l,n,m])=>[l,Math.round(n*1.15),m]),tip,{art:(beasts[base][4]||{}).art||base,elder:1,...o}]
+}
+elder('wolf2','wolf','Dire Wolf','Its bite is strongest on the second turn.')
+elder('hare2','hare','Hedge Captain','Block the first bolt. Strike while he reloads.')
+elder('boar2','boar','Iron Boar','It paws the earth before a heavy charge.')
+elder('goose2','goose','Pike Marshal','Each thrust grows stronger until the third.')
+elder('axeman2','axeman','Crown Headsman','His third blow is the one to guard.')
+elder('snail2','snail','Bastion Snail','Raises 12 armor for the turn after Fortify. Burn passes through.',{armor:12})
+elder('bishop2','bishop','Hollow Archbishop','Tithe heals him for up to 6 damage that gets past your block.',{drain:6})
+elder('griffin2','redwing','Eyrie Griffin','It takes flight before diving. Save your strongest defense for the landing.')
+beasts.griffin2[1]=78;beasts.griffin2[2]=[['Talons',17,'claw'],['Ascend',0,'rise'],['Dive',29,'dive']]
+const acts=[
+ {name:'The King’s Road',numeral:'I',battle:['wolf','hare','boar','goose'],elite:['axeman','snail','bishop'],boss:'redwing'},
+ {name:'The Crown Road',numeral:'II',battle:['wolf2','hare2','boar2','goose2'],elite:['axeman2','snail2','bishop2','griffin2'],boss:'dragon'}
+]
 const enemies=Object.keys(beasts)
+const artOf=id=>(beasts[id][4]||{}).art||id
 let opponent,armor
 function intent(){return foe[2][(turn-1)%foe[2].length]}
 function bestiary(){
- show('<h2>Bestiary</h2>'+Object.entries(ranks).map(([rank,ids])=>
-   '<h3>'+sites[rank][1]+'</h3>'+ids.map(id=>{
-     const [name,base,pattern,tip]=beasts[id]
-     return `<div class="relic beast"><img src="assets/${id}.webp" alt=""><div><b>${name}</b><br>${tip}</div></div>`
-   }).join('')).join(''))
+ show('<h2>Bestiary</h2>'+acts.map(a=>'<h3>Act '+a.numeral+': '+a.name+'</h3>'+[...a.battle,...a.elite,a.boss].map(id=>{
+   const [name,,,tip,o={}]=beasts[id]
+   const rank=a.boss===id?'Boss':a.elite.includes(id)?'Elite':'Duel'
+   return `<div class="relic beast ${o.elder?'elder':''}"><img src="assets/${artOf(id)}.webp" alt=""><div><b>${name}</b> · ${rank}<br>${tip}</div></div>`
+ }).join('')).join(''))
 }
-// Each card: name, energy, kind, owner (hero index, -1 for shared), strategy, rules text, effect.
-// Effects run on the combat state below. ex: leaves the deck for the fight. sly: runs when discarded unplayed.
-const K=(n,c,k,h,s,t,fx,o={})=>({n,c,k,h,s,t,fx,...o})
+// Each card: name, energy, kind, owner (hero index, -1 for shared), strategy, rarity (b basic, c common,
+// u uncommon, r rare), rules text, effect. up: the upgraded version's changes (cost, text, effect).
+// ex: leaves the deck for the fight. sly: runs when discarded unplayed. tok: made during a fight.
+const K=(n,c,k,h,s,r,t,fx,o={})=>({n,c,k,h,s,r,t,fx,...o})
+const U=(t,fx,o={})=>({t,fx,...o})
 const cards={
-  cut:K('Strike',1,'atk',-1,'','Deal 7 damage.',()=>hit(7),{mv:'slash'}),
-  guard:K('Guard',1,'skill',-1,'','Gain 6 block.',()=>gain(6),{mv:'shield'}),
+  cut:K('Strike',1,'atk',-1,'','b','Deal 7 damage.',()=>hit(7),{mv:'slash',up:U('Deal 10 damage.',()=>hit(10))}),
+  guard:K('Guard',1,'skill',-1,'','b','Gain 6 block.',()=>gain(6),{mv:'shield',up:U('Gain 9 block.',()=>gain(9))}),
   // Knight
-  bash:K('Shield Bash',1,'atk',0,'bulwark','Deal 5 damage. Gain 4 block.',()=>{hit(5);gain(4)},{mv:'bash'}),
-  wall:K('Rampart',2,'skill',0,'bulwark','Gain 16 block.',()=>gain(16),{mv:'wall'}),
-  oath:K('Royal Oath',0,'skill',0,'bulwark','Gain 6 block.',()=>gain(6),{mv:'oath'}),
-  slam:K('Shield Slam',1,'atk',0,'bulwark','Deal damage equal to your block.',()=>hit(block),{mv:'bash'}),
-  hold:K('Hold the Line',1,'skill',0,'bulwark','Double your block.',()=>gain(block),{mv:'wall'}),
-  fortress:K('Fortress',1,'power',0,'bulwark','Power. Your block no longer expires between turns.',()=>P.fortress=1,{mv:'wall'}),
-  parry:K('Riposte',1,'atk',0,'valor','Deal 7 damage. Gain 6 block.',()=>{hit(7);gain(6)},{mv:'crosscut'}),
-  banner:K('War Banner',1,'power',0,'valor','Power. Gain 3 Valor.',()=>valor+=3),
-  vow:K('Crusader’s Vow',1,'power',0,'valor','Power. Gain 1 Valor at the start of each turn.',()=>P.vow++),
-  gauntlet:K('Gauntlet Blow',0,'atk',0,'valor','Deal 3 damage. Gain 1 Valor.',()=>{hit(3);valor++},{mv:'bash'}),
-  flurry:K('Flurry of Blows',1,'atk',0,'valor','Deal 4 damage three times.',()=>hit(4,3),{mv:'crosscut'}),
-  lance:K('Sun Lance',2,'atk',0,'valor','Deal 19 damage.',()=>hit(19),{mv:'lance'}),
-  penance:K('Penance',0,'skill',0,'martyr','Lose 3 HP. Gain 2 energy. Draw 1 card.',()=>{lose(3);energy+=2;drawN(1)},{mv:'heal'}),
-  shirt:K('Hair Shirt',1,'power',0,'martyr','Power. At the start of each turn, lose 2 HP, draw 1 card and gain 1 energy.',()=>P.shirt++),
-  crusade:K('Crimson Crusade',2,'atk',0,'martyr','Deal 10 damage, plus 1 for each HP you have lost this fight.',()=>hit(10+lost),{mv:'lance'}),
-  bloodvow:K('Blood Vow',1,'power',0,'martyr','Power. Whenever you lose HP, gain 1 Valor.',()=>P.bloodvow++),
-  cup:K('Holy Grail',1,'skill',0,'martyr','Heal 5 HP. Gain 4 block. Once per fight.',()=>{heal(5);gain(4)},{ex:1,mv:'heal'}),
+  bash:K('Shield Bash',1,'atk',0,'bulwark','c','Deal 5 damage. Gain 4 block.',()=>{hit(5);gain(4)},{mv:'bash',up:U('Deal 7 damage. Gain 6 block.',()=>{hit(7);gain(6)})}),
+  wall:K('Rampart',2,'skill',0,'bulwark','c','Gain 16 block.',()=>gain(16),{mv:'wall',up:U('Gain 21 block.',()=>gain(21))}),
+  oath:K('Royal Oath',0,'skill',0,'bulwark','c','Gain 6 block.',()=>gain(6),{mv:'oath',up:U('Gain 9 block.',()=>gain(9))}),
+  slam:K('Shield Slam',1,'atk',0,'bulwark','u','Deal damage equal to your block.',()=>hit(block),{mv:'bash',up:{c:0}}),
+  hold:K('Hold the Line',1,'skill',0,'bulwark','u','Double your block.',()=>gain(block),{mv:'wall',up:{c:0}}),
+  fortress:K('Fortress',1,'power',0,'bulwark','r','Power. Your block no longer expires between turns.',()=>P.fortress=1,{mv:'wall',up:{c:0}}),
+  parry:K('Riposte',1,'atk',0,'valor','c','Deal 7 damage. Gain 6 block.',()=>{hit(7);gain(6)},{mv:'crosscut',up:U('Deal 10 damage. Gain 8 block.',()=>{hit(10);gain(8)})}),
+  banner:K('War Banner',1,'power',0,'valor','u','Power. Gain 3 Valor.',()=>valor+=3,{up:U('Power. Gain 5 Valor.',()=>valor+=5)}),
+  vow:K('Crusader’s Vow',1,'power',0,'valor','r','Power. Gain 1 Valor at the start of each turn.',()=>P.vow++,{up:U('Power. Gain 1 Valor now and at the start of each turn.',()=>{P.vow++;valor++})}),
+  gauntlet:K('Gauntlet Blow',0,'atk',0,'valor','c','Deal 3 damage. Gain 1 Valor.',()=>{hit(3);valor++},{mv:'bash',up:U('Deal 5 damage. Gain 1 Valor.',()=>{hit(5);valor++})}),
+  flurry:K('Flurry of Blows',1,'atk',0,'valor','u','Deal 4 damage three times.',()=>hit(4,3),{mv:'crosscut',up:U('Deal 4 damage four times.',()=>hit(4,4))}),
+  lance:K('Sun Lance',2,'atk',0,'valor','c','Deal 19 damage.',()=>hit(19),{mv:'lance',up:U('Deal 26 damage.',()=>hit(26))}),
+  penance:K('Penance',0,'skill',0,'martyr','c','Lose 3 HP. Gain 2 energy. Draw 1 card.',()=>{lose(3);energy+=2;drawN(1)},{mv:'heal',up:U('Lose 3 HP. Gain 2 energy. Draw 2 cards.',()=>{lose(3);energy+=2;drawN(2)})}),
+  shirt:K('Hair Shirt',1,'power',0,'martyr','r','Power. At the start of each turn, lose 2 HP, draw 1 card and gain 1 energy.',()=>P.shirt++,{up:{c:0}}),
+  crusade:K('Crimson Crusade',2,'atk',0,'martyr','r','Deal 10 damage, plus 1 for each HP you have lost this fight.',()=>hit(10+lost),{mv:'lance',up:U('Deal 14 damage, plus 1 for each HP you have lost this fight.',()=>hit(14+lost))}),
+  bloodvow:K('Blood Vow',1,'power',0,'martyr','u','Power. Whenever you lose HP, gain 1 Valor.',()=>P.bloodvow++,{up:{c:0}}),
+  cup:K('Holy Grail',1,'skill',0,'martyr','u','Heal 5 HP. Gain 4 block. Once per fight.',()=>{heal(5);gain(4)},{ex:1,mv:'heal',up:U('Heal 8 HP. Gain 6 block. Once per fight.',()=>{heal(8);gain(6)})}),
   // Wizard
-  ember:K('Kindle',1,'atk',1,'fire','Deal 5 damage. Apply 5 burn.',()=>{hit(5);burn+=5},{mv:'fire'}),
-  rune:K('Fire Sigil',1,'atk',1,'fire','Deal 2 damage. Apply 9 burn.',()=>{hit(2);burn+=9},{mv:'brand'}),
-  bolt:K('Comet',2,'atk',1,'fire','Deal 13 damage. Apply 6 burn.',()=>{hit(13);burn+=6},{mv:'comet'}),
-  fan:K('Fan the Flames',0,'skill',1,'fire','Double the enemy’s burn. Once per fight.',()=>burn*=2,{ex:1,mv:'burn'}),
-  pyre:K('Pyre',1,'atk',1,'fire','Deal damage equal to twice the enemy’s burn.',()=>hit(2*burn),{mv:'fire'}),
-  everburn:K('Everburn',1,'power',1,'fire','Power. Burn no longer fades.',()=>P.everburn=1,{mv:'burn'}),
-  veil:K('Star Veil',1,'skill',1,'arcane','Gain 8 block. Draw 1 card.',()=>{gain(8);drawN(1)},{mv:'moon'}),
-  storm:K('Thunderbolt',2,'atk',1,'arcane','Deal 14 damage. Draw 2 cards.',()=>{hit(14);drawN(2)},{mv:'lightning'}),
-  surge:K('Mana Surge',0,'skill',1,'arcane','Gain 2 energy. Draw 1 card. Once per fight.',()=>{energy+=2;drawN(1)},{ex:1,mv:'oath'}),
-  font:K('Mana Font',1,'power',1,'arcane','Power. Gain 1 extra energy each turn.',()=>P.font++,{mv:'moon'}),
-  echo:K('Echo',0,'skill',1,'arcane','The next card you play this turn is played twice.',()=>echo=true,{mv:'moon'}),
-  arcbolt:K('Arcane Bolt',1,'atk',1,'arcane','Deal 8 damage. Gain 1 energy next turn.',()=>{hit(8);nextEnergy++},{mv:'lightning'}),
-  meteor:K('Meteor',3,'atk',1,'arcane','Deal 32 damage.',()=>hit(32),{mv:'comet'}),
-  frostbolt:K('Frost Bolt',1,'atk',1,'frost','Deal 7 damage. Apply 4 frost.',()=>{hit(7);frost+=4},{mv:'ink'}),
-  icewall:K('Ice Wall',1,'skill',1,'frost','Gain 6 block, plus 2 for each frost on the enemy.',()=>gain(6+2*frost),{mv:'shield'}),
-  blizzard:K('Blizzard',1,'skill',1,'frost','Apply 6 frost.',()=>frost+=6,{mv:'moon'}),
-  shatter:K('Shatter',2,'atk',1,'frost','Deal 5 damage for each frost, then remove all frost.',()=>{hit(5*frost);frost=0},{mv:'lightning'}),
-  permafrost:K('Permafrost',1,'power',1,'frost','Power. Apply 3 frost at the start of each turn.',()=>P.permafrost+=3,{mv:'moon'}),
+  ember:K('Kindle',1,'atk',1,'fire','c','Deal 5 damage. Apply 5 burn.',()=>{hit(5);addBurn(5)},{mv:'fire',up:U('Deal 7 damage. Apply 7 burn.',()=>{hit(7);addBurn(7)})}),
+  rune:K('Fire Sigil',1,'atk',1,'fire','c','Deal 2 damage. Apply 9 burn.',()=>{hit(2);addBurn(9)},{mv:'brand',up:U('Deal 3 damage. Apply 12 burn.',()=>{hit(3);addBurn(12)})}),
+  bolt:K('Comet',2,'atk',1,'fire','u','Deal 13 damage. Apply 6 burn.',()=>{hit(13);addBurn(6)},{mv:'comet',up:U('Deal 16 damage. Apply 8 burn.',()=>{hit(16);addBurn(8)})}),
+  fan:K('Fan the Flames',0,'skill',1,'fire','u','Double the enemy’s burn. Once per fight.',()=>addBurn(burn),{ex:1,mv:'burn',up:U('Triple the enemy’s burn. Once per fight.',()=>addBurn(burn*2))}),
+  pyre:K('Pyre',1,'atk',1,'fire','u','Deal damage equal to twice the enemy’s burn.',()=>hit(2*burn),{mv:'fire',up:U('Deal damage equal to three times the enemy’s burn.',()=>hit(3*burn))}),
+  everburn:K('Everburn',1,'power',1,'fire','r','Power. Burn no longer fades.',()=>P.everburn=1,{mv:'burn',up:{c:0}}),
+  veil:K('Star Veil',1,'skill',1,'arcane','c','Gain 8 block. Draw 1 card.',()=>{gain(8);drawN(1)},{mv:'moon',up:U('Gain 11 block. Draw 1 card.',()=>{gain(11);drawN(1)})}),
+  storm:K('Thunderbolt',2,'atk',1,'arcane','c','Deal 14 damage. Draw 2 cards.',()=>{hit(14);drawN(2)},{mv:'lightning',up:U('Deal 18 damage. Draw 2 cards.',()=>{hit(18);drawN(2)})}),
+  surge:K('Mana Surge',0,'skill',1,'arcane','c','Gain 2 energy. Draw 1 card. Once per fight.',()=>{energy+=2;drawN(1)},{ex:1,mv:'oath',up:U('Gain 3 energy. Draw 1 card. Once per fight.',()=>{energy+=3;drawN(1)})}),
+  font:K('Mana Font',1,'power',1,'arcane','r','Power. Gain 1 extra energy each turn.',()=>P.font++,{mv:'moon',up:{c:0}}),
+  echo:K('Echo',0,'skill',1,'arcane','u','The next card you play this turn is played twice.',()=>echo++,{mv:'moon',up:U('The next two cards you play this turn are played twice.',()=>echo+=2)}),
+  arcbolt:K('Arcane Bolt',1,'atk',1,'arcane','c','Deal 8 damage. Gain 1 energy next turn.',()=>{hit(8);nextEnergy++},{mv:'lightning',up:U('Deal 11 damage. Gain 1 energy next turn.',()=>{hit(11);nextEnergy++})}),
+  meteor:K('Meteor',3,'atk',1,'arcane','r','Deal 32 damage.',()=>hit(32),{mv:'comet',up:U('Deal 42 damage.',()=>hit(42))}),
+  frostbolt:K('Frost Bolt',1,'atk',1,'frost','c','Deal 7 damage. Apply 4 frost.',()=>{hit(7);addFrost(4)},{mv:'ink',up:U('Deal 9 damage. Apply 6 frost.',()=>{hit(9);addFrost(6)})}),
+  icewall:K('Ice Wall',1,'skill',1,'frost','c','Gain 6 block, plus 2 for each frost on the enemy.',()=>gain(6+2*frost),{mv:'shield',up:U('Gain 8 block, plus 3 for each frost on the enemy.',()=>gain(8+3*frost))}),
+  blizzard:K('Blizzard',1,'skill',1,'frost','u','Apply 6 frost.',()=>addFrost(6),{mv:'moon',up:U('Apply 9 frost.',()=>addFrost(9))}),
+  shatter:K('Shatter',2,'atk',1,'frost','r','Deal 5 damage for each frost, then remove all frost.',()=>{hit(5*frost);frost=0},{mv:'lightning',up:U('Deal 7 damage for each frost, then remove all frost.',()=>{hit(7*frost);frost=0})}),
+  permafrost:K('Permafrost',1,'power',1,'frost','r','Power. Apply 3 frost at the start of each turn.',()=>P.permafrost+=3,{mv:'moon',up:U('Power. Apply 4 frost at the start of each turn.',()=>P.permafrost+=4)}),
   // Thief
-  shiv:K('Stiletto',0,'atk',2,'blades','Deal 4 damage.',()=>hit(4),{mv:'knife'}),
-  quill:K('Quick Ink',0,'atk',2,'blades','Deal 3 damage. Draw 1 card.',()=>{hit(3);drawN(1)},{mv:'ink'}),
-  fanblades:K('Blade Fan',1,'skill',2,'blades','Add 3 Thrown Knives to your hand.',()=>{for(let k=0;k<3;k++)give('knife')},{mv:'knife'}),
-  knife:K('Thrown Knife',0,'atk',2,'blades','Deal 3 damage. Vanishes when played or discarded.',()=>hit(3),{tok:1,mv:'knife'}),
-  cuts:K('Thousand Cuts',2,'power',2,'blades','Power. Whenever you play a card, deal 1 damage.',()=>P.cuts++,{mv:'knife'}),
-  finale:K('Grand Finale',1,'atk',2,'blades','Deal 3 damage for each other card played this turn.',()=>hit(3*(played-1)),{mv:'crosscut'}),
-  dash:K('Sidestep',1,'skill',2,'shadow','Gain 6 block. Draw 1 card.',()=>{gain(6);drawN(1)},{mv:'dodge'}),
-  gamble:K('Calculated Gamble',0,'skill',2,'shadow','Discard your hand, then draw that many cards. Once per fight.',()=>{const n=hand.length;dropAll();drawN(n)},{ex:1,mv:'dodge'}),
-  tumble:K('Tumble',0,'skill',2,'shadow','Discard a random card. Draw 2 cards.',()=>{if(hand.length)drop(hand.splice(Math.floor(Math.random()*hand.length),1)[0]);drawN(2)},{mv:'dodge'}),
-  caltrops:K('Caltrops',1,'atk',2,'shadow','Deal 8 damage. Sly: deal 8 damage.',()=>hit(8),{sly:()=>hit(8),mv:'knife'}),
-  cache:K('Hidden Cache',1,'skill',2,'shadow','Gain 7 block. Sly: gain 1 energy next turn.',()=>gain(7),{sly:()=>nextEnergy++,mv:'shield'}),
-  cutpurse:K('Cutpurse',1,'power',2,'shadow','Power. Whenever you discard a card, deal 3 damage.',()=>P.cutpurse+=3,{mv:'knife'}),
-  markdeath:K('Mark for Death',1,'skill',2,'mark','Apply 4 Mark.',()=>mark+=4,{mv:'ink'}),
-  aim:K('Deadly Aim',0,'atk',2,'mark','Deal 3 damage. Apply 1 Mark.',()=>{hit(3);mark++},{mv:'knife'}),
-  blossom:K('Death Blossom',2,'atk',2,'mark','Deal 2 damage six times.',()=>hit(2,6),{mv:'crosscut'}),
-  hunter:K('Hunter’s Eye',1,'power',2,'mark','Power. Apply 2 Mark at the start of each turn.',()=>P.hunter+=2,{mv:'ink'}),
+  shiv:K('Stiletto',0,'atk',2,'blades','c','Deal 4 damage.',()=>hit(4),{mv:'knife',up:U('Deal 6 damage.',()=>hit(6))}),
+  quill:K('Quick Ink',0,'atk',2,'blades','c','Deal 3 damage. Draw 1 card.',()=>{hit(3);drawN(1)},{mv:'ink',up:U('Deal 5 damage. Draw 1 card.',()=>{hit(5);drawN(1)})}),
+  fanblades:K('Blade Fan',1,'skill',2,'blades','u','Add 3 Thrown Knives to your hand.',()=>{for(let k=0;k<3;k++)give('knife')},{mv:'knife',up:U('Add 4 Thrown Knives to your hand.',()=>{for(let k=0;k<4;k++)give('knife')})}),
+  knife:K('Thrown Knife',0,'atk',2,'blades','b','Deal 3 damage. Vanishes when played or discarded.',()=>hit(3),{tok:1,mv:'knife'}),
+  cuts:K('Thousand Cuts',2,'power',2,'blades','r','Power. Whenever you play a card, deal 1 damage.',()=>P.cuts++,{mv:'knife',up:{c:1}}),
+  finale:K('Grand Finale',1,'atk',2,'blades','u','Deal 3 damage for each other card played this turn.',()=>hit(3*(played-1)),{mv:'crosscut',up:U('Deal 4 damage for each other card played this turn.',()=>hit(4*(played-1)))}),
+  dash:K('Sidestep',1,'skill',2,'shadow','c','Gain 6 block. Draw 1 card.',()=>{gain(6);drawN(1)},{mv:'dodge',up:U('Gain 9 block. Draw 1 card.',()=>{gain(9);drawN(1)})}),
+  gamble:K('Calculated Gamble',0,'skill',2,'shadow','u','Discard your hand, then draw that many cards. Once per fight.',()=>{const n=hand.length;dropAll();drawN(n)},{ex:1,mv:'dodge',up:U('Discard your hand, then draw that many cards.',()=>{const n=hand.length;dropAll();drawN(n)},{ex:0})}),
+  tumble:K('Tumble',0,'skill',2,'shadow','c','Discard a random card. Draw 2 cards.',()=>{tossOne();drawN(2)},{mv:'dodge',up:U('Discard a random card. Draw 3 cards.',()=>{tossOne();drawN(3)})}),
+  caltrops:K('Caltrops',1,'atk',2,'shadow','c','Deal 8 damage. Sly: deal 8 damage.',()=>hit(8),{sly:()=>hit(8),mv:'knife',up:U('Deal 11 damage. Sly: deal 11 damage.',()=>hit(11),{sly:()=>hit(11)})}),
+  cache:K('Hidden Cache',1,'skill',2,'shadow','u','Gain 7 block. Sly: gain 1 energy next turn.',()=>gain(7),{sly:()=>nextEnergy++,mv:'shield',up:U('Gain 10 block. Sly: gain 1 energy next turn.',()=>gain(10))}),
+  cutpurse:K('Cutpurse',1,'power',2,'shadow','r','Power. Whenever you discard a card, deal 3 damage.',()=>P.cutpurse+=3,{mv:'knife',up:U('Power. Whenever you discard a card, deal 5 damage.',()=>P.cutpurse+=5)}),
+  markdeath:K('Mark for Death',1,'skill',2,'mark','c','Apply 4 Mark.',()=>addMark(4),{mv:'ink',up:U('Apply 6 Mark.',()=>addMark(6))}),
+  aim:K('Deadly Aim',0,'atk',2,'mark','c','Deal 3 damage. Apply 1 Mark.',()=>{hit(3);addMark(1)},{mv:'knife',up:U('Deal 5 damage. Apply 2 Mark.',()=>{hit(5);addMark(2)})}),
+  blossom:K('Death Blossom',2,'atk',2,'mark','u','Deal 2 damage six times.',()=>hit(2,6),{mv:'crosscut',up:U('Deal 2 damage eight times.',()=>hit(2,8))}),
+  hunter:K('Hunter’s Eye',1,'power',2,'mark','r','Power. Apply 2 Mark at the start of each turn.',()=>P.hunter+=2,{mv:'ink',up:U('Power. Apply 3 Mark at the start of each turn.',()=>P.hunter+=3)}),
   // Shared bestiary cards: any hero can draft these. Art in marginalia.webp.
-  quarrel:K('Quarrel',1,'atk',-1,'bestiary','Deal 6 damage. Draw 1 card.',()=>{hit(6);drawN(1)},{mv:'boltShot'}),
-  rush:K('Tusk Rush',2,'atk',-1,'bestiary','Deal 13 damage. Gain 8 block.',()=>{hit(13);gain(8)},{mv:'charge'}),
-  pike:K('Pike Guard',1,'atk',-1,'bestiary','Deal 3 damage. Gain 8 block.',()=>{hit(3);gain(8)},{mv:'thrust'}),
-  shell:K('Shell Keep',2,'skill',-1,'bestiary','Gain 13 block. Draw 1 card.',()=>{gain(13);drawN(1)},{mv:'fortify'}),
-  tithe:K('Tithe',1,'skill',-1,'bestiary','Gain 4 block. Draw 2 cards.',()=>{gain(4);drawN(2)},{mv:'oath'}),
-  swoop:K('Red Dive',3,'atk',-1,'bestiary','Deal 29 damage.',()=>hit(29),{mv:'dive'})
+  quarrel:K('Quarrel',1,'atk',-1,'bestiary','c','Deal 6 damage. Draw 1 card.',()=>{hit(6);drawN(1)},{mv:'boltShot',up:U('Deal 9 damage. Draw 1 card.',()=>{hit(9);drawN(1)})}),
+  rush:K('Tusk Rush',2,'atk',-1,'bestiary','u','Deal 13 damage. Gain 8 block.',()=>{hit(13);gain(8)},{mv:'charge',up:U('Deal 17 damage. Gain 10 block.',()=>{hit(17);gain(10)})}),
+  pike:K('Pike Guard',1,'atk',-1,'bestiary','c','Deal 3 damage. Gain 8 block.',()=>{hit(3);gain(8)},{mv:'thrust',up:U('Deal 5 damage. Gain 11 block.',()=>{hit(5);gain(11)})}),
+  shell:K('Shell Keep',2,'skill',-1,'bestiary','u','Gain 13 block. Draw 1 card.',()=>{gain(13);drawN(1)},{mv:'fortify',up:U('Gain 17 block. Draw 1 card.',()=>{gain(17);drawN(1)})}),
+  tithe:K('Tithe',1,'skill',-1,'bestiary','u','Gain 4 block. Draw 2 cards.',()=>{gain(4);drawN(2)},{mv:'oath',up:U('Gain 7 block. Draw 2 cards.',()=>{gain(7);drawN(2)})}),
+  swoop:K('Red Dive',3,'atk',-1,'bestiary','r','Deal 29 damage.',()=>hit(29),{mv:'dive',up:U('Deal 38 damage.',()=>hit(38))})
 }
+// Look up a card by deck ID. An ID ending in + is the upgraded version.
+function cd(id){
+  const plus=id.endsWith('+'),base=cards[plus?id.slice(0,-1):id]
+  if(!plus)return base
+  return {...base,...base.up,n:base.n+'+',plus:true,up:null}
+}
+const baseId=id=>id.replace(/\+$/,'')
+const canUpgrade=id=>!id.endsWith('+')&&!!cards[id].up
+const rarities={b:'Starter',c:'Common',u:'Uncommon',r:'Rare'}
 const keywords={
   Valor:'Each hit from your attacks deals 1 more damage per Valor.',
   Burn:'Deals its amount before the enemy attacks, then fades by 1.',
@@ -120,7 +150,7 @@ function show(html){
   modal.showModal()
   modal.scrollTop=0
 }
-document.querySelector('#help').onclick=()=>show('<h2>How to play</h2><p>Choose a hero and follow the gold-rimmed stops up the map to defeat the Crown Eater. Tap a card to play it. The red tab shows its energy cost. You get 3 energy each turn.</p><p>Check the enemy’s next attack. Block absorbs damage for one turn. Burn hurts the enemy before it attacks, then drops by 1.</p><p>End your turn to discard your hand and draw five more. The discard pile reshuffles when needed. Win a duel to draft a card. Elites also grant relics. Visit abbeys to heal or remove a card. Vaults offer relics and scribes offer free cards. Refreshing resets your run.</p><p>Each hero drafts only their own cards, built around three strategies. Mix them: the strongest decks join two together.</p>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'.</b> '+v+'</p>').join(''))
+document.querySelector('#help').onclick=()=>show('<h2>How to play</h2><p>Choose a hero and follow the gold-rimmed stops up the map to defeat Redwing, then take the Crown Road to the Crown Eater. Tap a card to play it. The red tab shows its energy cost. You get 3 energy each turn.</p><p>Check the enemy’s next attack. Block absorbs damage for one turn. Burn hurts the enemy before it attacks, then drops by 1.</p><p>End your turn to discard your hand and draw five more. The discard pile reshuffles when needed. Win a duel for gold and a card. Elites also grant relics. Visit abbeys to heal, erase a card or illuminate one. Vaults offer relics and scribes offer free cards. Merchants sell cards, relics and erasures for gold, and wayside stops hold small stories with choices. Your run saves after every stop, so you can close the page and continue later.</p><p>Each hero drafts only their own cards, built around three strategies. Mix them: the strongest decks join two together.</p>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'.</b> '+v+'</p>').join(''))
 document.querySelector('#home').onclick=()=>{
   if(resolving)return
   if(!['title','menu','finished'].includes(phase)) show('<p>Abandon this run?</p><button data-action="abandon">Return to title</button> ')
@@ -128,11 +158,15 @@ document.querySelector('#home').onclick=()=>{
 }
 function menu(){
   phase='menu'
-  main.innerHTML='<small>The Dragon Chronicle</small><h1>Choose your champion</h1><p>Follow the King’s Road and reclaim the royal manuscript.</p><div class="grid">'+heroes.map(([name,max,color,trait,desc],i)=>
-    `<button class="hero paper" style="--color:${color}" data-action="start" data-index="${i}"><span class="portrait"><img src="assets/${name.toLowerCase()}.webp" alt=""></span><h2>${name}</h2><small>${trait} · ${max} HP</small><span>${desc}</span><em class="ways">${heroes[i][7].map(s=>s[1]).join(' · ')}</em></button>`).join('')+'</div><button class="action" data-action="archive">Browse cards &amp; relics</button>'
+  main.innerHTML='<small>The Dragon Chronicle</small><h1>Choose your champion</h1><p>Follow the King’s Road and reclaim the royal manuscript.'+(saved()?' Starting a new tale replaces the one in progress.':'')+'</p><div class="grid">'+heroes.map(([name,max,color,trait,desc],i)=>{
+    const top=unlocked(i),lvl=Math.min(chosenAsc(i),top)
+    return `<div class="pick"><button class="hero paper" style="--color:${color}" data-action="start" data-index="${i}"><span class="portrait"><img src="assets/${name.toLowerCase()}.webp" alt=""></span><h2>${name}</h2><small>${trait} · ${max} HP</small><span>${desc}</span><em class="ways">${heroes[i][7].map(s=>s[1]).join(' · ')}</em></button>`+
+    (top?`<div class="ascend"><button data-action="ascdown" data-index="${i}" ${lvl?'':'disabled'} aria-label="Lower ascension">◀</button><span>Ascension ${lvl}</span><button data-action="ascup" data-index="${i}" ${lvl<top?'':'disabled'} aria-label="Raise ascension">▶</button></div><p class="asctext">${lvl?ascensions[lvl-1]+(lvl>1?' Plus every lower level.':''):'No ascension. Win at the highest level you have unlocked to climb.'}</p>`:'')+'</div>'}).join('')+'</div><button class="action" data-action="archive">Browse cards &amp; relics</button>'
 }
 function start(i){
-  hero=heroes[i];hp=maxHP=hero[1];stage=battles=0;owned=[i];road=generate();trail=[];node=null
+  heroIndex=i;hero=heroes[i];asc=Math.min(chosenAsc(i),unlocked(i))
+  maxHP=hero[1]-(asc>=5?5:0);hp=maxHP;stage=battles=0;owned=[i];gold=99;act=1;removeCost=75;seen=[]
+  road=generate();trail=[];node=null
   deck=['cut','cut','cut','cut','guard','guard','guard',hero[5],hero[5],hero[6]]
   chart()
 }
@@ -146,44 +180,58 @@ function shuffle(items){
 }
 function fight(){
   phase='battle'
-  opponent=node.enemy||['wolf','axeman','dragon'][stage]
-  armor=0
+  opponent=node.enemy
+  armor=0;block=0
   const [name,base,hits,tip]=beasts[opponent]
   const scale=stage===2?0:node.r
-  foe=[name,base+scale*4,hits.map(([label,n,move])=>[label,n?n+Math.floor(scale/2):0,move])]
+  const bump=[asc>=2?1:0,asc>=7?2:0,asc>=10?3:0][stage]
+  const tough=[1,asc>=1?1.15:1,asc>=3?1.15:1][stage]
+  foe=[name,Math.round((base+scale*4)*tough),hits.map(([label,n,move])=>[label,n?n+Math.floor(scale/2)+bump:0,move])]
   life=foe[1];burn=has(8)?5:0;turn=0
-  valor=frost=mark=lost=nextEnergy=0;echo=false
+  valor=has('lion')?2:0;frost=has('crown')?5:0;mark=has('horn')?3:0;lost=nextEnergy=0;echo=0;mirror=has('mirror')
   P={fortress:0,vow:0,shirt:0,bloodvow:0,everburn:0,font:0,permafrost:0,cuts:0,cutpurse:0,hunter:0}
   pile=shuffle(deck);discard=[];hand=[];log=tip
   begin()
 }
 function begin(){
-  turn++;played=0;echo=false
+  turn++;played=0;attacks=0;echo=0;myTurn=true;thorned=false
   energy=turnEnergy=3+P.font+(turn===1&&has(7)?1:0)+nextEnergy;nextEnergy=0
-  if(!P.fortress)block=0
+  if(!P.fortress)block=has('rampart')?Math.min(block,10):0
   block+=(has(0)?2:0)+(turn===1&&has(3)?6:0)
-  valor+=P.vow;frost+=P.permafrost;mark+=P.hunter
-  draw((turn===1&&has(4)?6:5)+P.shirt)
+  valor+=P.vow;if(P.permafrost)addFrost(P.permafrost);if(P.hunter)addMark(P.hunter)
+  draw((turn===1&&has(4)?6:5)+P.shirt+(has('dice')?1:0))
+  if(has('belt'))give('knife')
   if(P.shirt){lose(2*P.shirt);energy+=P.shirt;turnEnergy+=P.shirt}
   render()
 }
-// Combat helpers used by card effects.
+// Combat helpers used by card effects and relics.
 function pierce(raw){const stop=Math.min(raw,armor);armor-=stop;absorbed+=stop;life-=raw-stop;return raw-stop}
 function hit(base,times=1){
   let dealt=0
-  for(let k=0;k<times;k++){dealt+=pierce(Math.max(0,base+valor+mark+sleight));sleight=0}
+  const opal=has('opal')?Math.floor(burn/4):0
+  for(let k=0;k<times;k++){dealt+=pierce(Math.max(0,base+valor+mark+opal+sleight));sleight=0}
   return dealt
 }
-function gain(n){block+=n}
+function gain(n){block+=n+(n>0&&has('bracer')?2:0)}
+function addBurn(n){if(n>0)burn+=n+(has('censer')?2:0)}
+function addFrost(n){if(n>0){frost+=n;if(has('locket'))block+=2}}
+function addMark(n){if(n>0)mark+=n+(has('barb')?1:0)}
 function lose(n){const taken=Math.max(0,Math.min(n,hp-1));hurt(taken);return taken}
-function hurt(n){if(!n)return;hp-=n;lost+=n;valor+=P.bloodvow}
+function hurt(n){
+  if(!n)return
+  hp-=n;lost+=n;valor+=P.bloodvow
+  if(has('heart'))pierce(3)
+  if(myTurn&&has('thorns')&&!thorned){thorned=true;drawN(1)}
+}
 function drawN(n){draw(Math.min(n,10-hand.length))}
 function give(id){if(hand.length<10)hand.push(id)}
-// Discarding an unplayed card fires Sly and Cutpurse. Tokens vanish.
+function tossOne(){if(hand.length)drop(hand.splice(Math.floor(Math.random()*hand.length),1)[0])}
+// Discarding an unplayed card fires Sly, Cutpurse and Smoke Pouch. Tokens vanish.
 function drop(id){
-  const c=cards[id]
+  const c=cd(id)
   if(c.sly)c.sly()
   if(P.cutpurse)pierce(P.cutpurse)
+  if(has('pouch'))block+=2
   if(!c.tok)discard.push(id)
 }
 function dropAll(){const gone=hand;hand=[];gone.forEach(drop)}
@@ -197,7 +245,7 @@ function draw(n){
 // All coordinates are measured from the rendered sprites, including on narrow screens.
 
 const scene=(id)=>`<div class="vignette ${id}" aria-hidden="true"></div>`
-const ink='#482219', red='#aa2f1b', blue='#254c72', gold='#edb94a'
+const ink='#482219', red='#aa2f1b', blue='#254c72', gilt='#edb94a'
 const shapes={
   stone:'M-24 -6L-10 -24 16 -19 25 8 8 26 -21 17Z',
   slash:'M-49 42 Q-11 -24 52 -48 Q4 -14 -49 42Z',
@@ -245,7 +293,7 @@ async function animateMove(move,damage,defense=0,healed=0,fire=0,enemy=false){
     const el=place(a,b,'amount');el.textContent=str;el.style.background=color
     run(el,[{opacity:0,transform:'translate(-50%,0)'},{opacity:1,offset:.16,transform:'translate(-50%,-12px)'},{opacity:1,offset:.77,transform:'translate(-50%,-27px)'},{opacity:0,transform:'translate(-50%,-36px)'}],405,delay)
   }
-  const burst=(at,height,delay=220)=>mark('star',at,height,gold,delay,.8)
+  const burst=(at,height,delay=220)=>mark('star',at,height,gilt,delay,.8)
   const shot=(shape,color,angle=0,high=0)=>mark(shape,x,y-high,color,0,1,angle,delta,high)
   const step=enemy&&!attack()?0:move==='dodge'?-.17:move==='burn'?0:(damage||enemy) ? .19 : .035
   if(step&&!['charge','gore','dive'].includes(move))run(from,[{transform:'none'},{transform:`translate(${delta*step}px,-4px)`,offset:.45},{transform:'none'}],380)
@@ -259,7 +307,7 @@ async function animateMove(move,damage,defense=0,healed=0,fire=0,enemy=false){
     case 'charge':case 'gore':
       run(from,[{transform:'none'},{transform:'translateX('+delta*.61+'px)'},{transform:'none'}],395)
       burst(tx,ty);break
-    case 'thrust':mark('arrow',x,y,gold,0,1.5,enemy?180:0,delta);break
+    case 'thrust':mark('arrow',x,y,gilt,0,1.5,enemy?180:0,delta);break
     case 'fortify':mark('shield',x,y,blue);break
     case 'stone':mark('stone',x,y-54,'#807566',0,1,0,delta,54);burst(tx,ty);break
     case 'drain':mark('cross',tx,ty,red,0,.8,0,-delta);break
@@ -268,19 +316,19 @@ async function animateMove(move,damage,defense=0,healed=0,fire=0,enemy=false){
     case 'burn':case 'brand':mark('flame',tx,ty,red,0,1.45,-90);break
     case 'fire':case 'breath':shot('flame',red,enemy?180:0);burst(tx,ty);break
     case 'comet':shot('flame',red,20,65);burst(tx,ty);break
-    case 'lightning':mark('bolt',tx,ty,gold,50,1.3);burst(tx,ty);break
+    case 'lightning':mark('bolt',tx,ty,gilt,50,1.3);burst(tx,ty);break
     case 'ink':shot('arrow',ink);break
     case 'knife':shot('dagger','#f9edd1');break
-    case 'lance':shot('arrow',gold);burst(tx,ty);break
+    case 'lance':shot('arrow',gilt);burst(tx,ty);break
     case 'axe':mark('axe',tx,ty,'#b9c5c8',90,1.2,-46);break
     case 'claw':for(let i=-1;i<=1;i++)mark('slash',tx+i*11,ty,red,80+i*30,.74,90);break
     case 'bash':shot('shield',blue);burst(tx,ty);break
     case 'crosscut':mark('slash',tx,ty,red,150,1,90);mark('slash',tx,ty,'#fff5d8',50);break
     case 'slash':mark('slash',tx,ty,'#fff5d8',90,1.25);break
     case 'heal':mark('cross',x,y,'#388062');break
-    case 'moon':mark('crescent',x,y,gold);break
+    case 'moon':mark('crescent',x,y,gilt);break
     case 'wall':for(let i=-1;i<=1;i++)mark('shield',x+i*26*scale,y,blue,50+i*40,.7);break
-    case 'oath':mark('star',x,y,gold,0,1.5);break
+    case 'oath':mark('star',x,y,gilt,0,1.5);break
     case 'shield':mark('shield',x,y,blue);break
     case 'dodge':mark('arrow',x+dir*60,y,ink,0,.6,180,-110);break
   }
@@ -304,21 +352,24 @@ async function resolveMove(...args){
 
 async function play(i){
   if(resolving||phase!=='battle'||!hand[i]) return
-  const id=hand[i],c=cards[id]
+  const id=hand[i],c=cd(id)
   if(c.c>energy)return
   const was={life,block,hp,burn,frost,mark,valor,energy:energy-c.c,cards:hand.length-1}
   hand.splice(i,1);energy-=c.c;played++;absorbed=0
+  if(c.k==='atk'&&++attacks===3&&has('spurs'))valor++
   sleight=has(2)&&played>2?4:0
-  const times=echo&&id!=='echo'?2:1
-  if(times>1)echo=false
+  let times=1
+  if(mirror){times=2;mirror=false}
+  else if(echo>0&&baseId(id)!=='echo'){times=2;echo--}
   for(let k=0;k<times;k++)c.fx()
   if(sleight)pierce(sleight)
   sleight=0
   if(P.cuts)pierce(P.cuts)
+  if(played===4&&has('ring'))energy++
   if(!c.ex&&!c.tok&&c.k!=='power')discard.push(id)
   const dealt=was.life-life
   const delta=(n,label)=>n>0&&'+'+n+' '+label
-  log=c.n+(times>1?' (echoed)':'')+' · '+[absorbed&&absorbed+' absorbed',dealt>0&&dealt+' damage',delta(block-was.block,'block'),delta(hp-was.hp,'HP'),hp<was.hp&&'−'+(was.hp-hp)+' HP',delta(burn-was.burn,'burn'),delta(frost-was.frost,'frost'),delta(mark-was.mark,'Mark'),delta(valor-was.valor,'Valor'),delta(energy-was.energy,'energy'),delta(hand.length-was.cards,hand.length-was.cards===1?'card':'cards'),c.k==='power'&&'Power active'].filter(Boolean).join(' · ')
+  log=c.n+(times>1?' (twice)':'')+' · '+[absorbed&&absorbed+' absorbed',dealt>0&&dealt+' damage',delta(block-was.block,'block'),delta(hp-was.hp,'HP'),hp<was.hp&&'−'+(was.hp-hp)+' HP',delta(burn-was.burn,'burn'),delta(frost-was.frost,'frost'),delta(mark-was.mark,'Mark'),delta(valor-was.valor,'Valor'),delta(energy-was.energy,'energy'),delta(hand.length-was.cards,hand.length-was.cards===1?'card':'cards'),c.k==='power'&&'Power active'].filter(Boolean).join(' · ')
   const move=c.mv||(c.k==='atk'?'slash':c.k==='power'?'oath':'shield')
   await resolveMove(move,Math.max(0,dealt),Math.max(0,block-was.block),Math.max(0,hp-was.hp),Math.max(0,burn-was.burn))
   if(life<=0) return win()
@@ -328,6 +379,7 @@ function attack(){const n=intent()[1];return n?Math.max(0,n-frost):0}
 async function endTurn(){
   if(resolving||phase!=='battle')return
   const before=life;absorbed=0;sleight=0
+  if(has('lodestone'))nextEnergy+=Math.min(2,energy)
   dropAll()
   const sly=before-life
   if(sly>0)await resolveMove('knife',sly)
@@ -337,32 +389,37 @@ async function endTurn(){
   life-=fire
   if(!P.everburn)burn=Math.max(0,burn-1)
   if(life<=0)return win()
-  const [label,amount,move]=intent()
+  myTurn=false
+  const [label,amount,move]=intent(),o=beasts[opponent][4]||{}
   const swing=attack(),loss=Math.max(0,swing-block)
   block=Math.max(0,block-swing)
-  const drain=move==='drain'?Math.min(loss,4,foe[1]-life):0
-  armor=move==='fortify'?8:0
+  const drain=move==='drain'?Math.min(loss,o.drain||4,foe[1]-life):0
+  armor=move==='fortify'?(o.armor||8):0
   await resolveMove(move,loss,armor,drain,0,true)
   life+=drain
   hurt(loss)
   if(amount)frost=Math.max(0,frost-1)
   if(hp<=0)return finish(false)
-  log=(sly>0?'Discards dealt '+sly+'. ':'')+(fire?'Burn dealt '+fire+'. ':'')+(!amount?label+'. '+beasts[opponent][3]:loss?'You lost '+loss+' health.':'You blocked the entire attack.')+(drain?' Bishop healed '+drain+'.':'')
+  if(life<=0)return win()
+  log=(sly>0?'Discards dealt '+sly+'. ':'')+(fire?'Burn dealt '+fire+'. ':'')+(!amount?label+'. '+beasts[opponent][3]:loss?'You lost '+loss+' health.':'You blocked the entire attack.')+(drain?' '+foe[0]+' healed '+drain+'.':'')
   begin()
 }
-function effects(id){return [cards[id].t]}
-function card(id,i,action='play'){
-  const c=cards[id],way=c.s==='bestiary'?[c.s,'Bestiary']:c.h>=0&&heroes[c.h][7].find(s=>s[0]===c.s)
-  const face=`<span class="cost" aria-label="${c.c} energy">${c.c}</span>${miniature(id)}<b>${c.n}</b><span class="effects">${way?`<i class="way">${way[1]}</i>`:''}${c.t}</span>`
-  if(action==='read')return `<div class="paper card ${c.k}">${face}</div>`
-  return `<button class="paper card ${c.k}" data-action="${action}" data-index="${i}" ${action==='play'&&c.c>energy?'disabled':''}>${face}</button>`
+function card(id,i,action='play',note=''){
+  const c=cd(id),way=c.s==='bestiary'?'Bestiary':c.h>=0&&heroes[c.h][7].find(s=>s[0]===c.s)[1]
+  const tag=[way,c.r!=='b'&&`<span class="rar-${c.r}">${rarities[c.r]}</span>`].filter(Boolean).join(' · ')
+  const face=`<span class="cost" aria-label="${c.c} energy">${c.c}</span>${miniature(id)}<b>${c.n}</b><span class="effects">${tag?`<i class="way">${tag}</i>`:''}${c.t}</span>${note}`
+  const cls=`paper card ${c.k} ${c.plus?'plus':''} r-${c.r}`
+  if(action==='read')return `<div class="${cls}">${face}</div>`
+  const off=(action==='play'&&c.c>energy)||(action==='buy'&&note.includes('sold'))
+  return `<button class="${cls}" data-action="${action}" data-index="${i}" ${off?'disabled':''}>${face}</button>`
 }
 function unit(name,asset,value,max,status,notes=[]){
-  return `<div class="unit ${enemies.includes(asset)?"stage"+stage:""} ${['wolf','dragon'].includes(asset)?'wide':''}"><div class="seal">${status}</div><img src="assets/${asset}.webp" alt="">${name} · ${value}/${max}<meter min="0" max="${max}" value="${value}"></meter><span class="notes">${notes.filter(Boolean).join(' · ')||'&nbsp;'}</span></div>`
+  const o=(beasts[asset]||[])[4]||{},pic=beasts[asset]?artOf(asset):asset
+  return `<div class="unit ${enemies.includes(asset)?"stage"+stage:""} ${['wolf','dragon'].includes(pic)?'wide':''} ${o.elder?'elder':''}"><div class="seal">${status}</div><img src="assets/${pic}.webp" alt="">${name} · ${value}/${max}<meter min="0" max="${max}" value="${value}"></meter><span class="notes">${notes.filter(Boolean).join(' · ')||'&nbsp;'}</span></div>`
 }
 function render(){
   const powers={fortress:'Fortress',vow:'Vow',shirt:'Hair Shirt',bloodvow:'Blood Vow',everburn:'Everburn',font:'Mana Font',permafrost:'Permafrost',cuts:'Thousand Cuts',cutpurse:'Cutpurse',hunter:'Hunter’s Eye'}
-  const mine=[valor&&valor+' Valor',echo&&'Echo ready',nextEnergy&&'+'+nextEnergy+' energy next turn',...Object.keys(powers).filter(k=>P[k]).map(k=>powers[k])]
+  const mine=[valor&&valor+' Valor',(echo||mirror)&&'Echo ×'+(echo+(mirror?1:0)),nextEnergy&&'+'+nextEnergy+' energy next turn',...Object.keys(powers).filter(k=>P[k]).map(k=>powers[k])]
   const theirs=[armor&&armor+' armor',burn&&burn+' burn',frost&&frost+' frost',mark&&mark+' Mark']
   main.innerHTML=`${bar()}
   <section class="arena paper row">${unit(hero[0],hero[0].toLowerCase(),hp,maxHP,block+' block',mine)}${unit(foe[0],opponent,life,foe[1],intent()[0]+(intent()[1]?' · '+attack():''),theirs)}</section>
@@ -370,55 +427,81 @@ function render(){
   <div id="log" aria-live="polite">${log}</div><div class="hand">${hand.map((id,i)=>card(id,i)).join('')||'End your turn to draw more cards.'}</div>`
 }
 function inspect(){
-  show('<h2>Your deck</h2>'+[...new Set(deck)].map(id=>'<div class="relic">'+miniature(id)+'<div><b>'+deck.filter(c=>c===id).length+' × '+cards[id].n+' · '+cards[id].c+' energy</b><br>'+cards[id].t+'</div></div>').join(''))
+  show('<h2>Your deck</h2>'+[...new Set(deck)].sort().map(id=>'<div class="relic">'+miniature(id)+'<div><b>'+deck.filter(c=>c===id).length+' × '+cd(id).n+' · '+cd(id).c+' energy</b><br>'+cd(id).t+'</div></div>').join(''))
 }
+
+// Rewards
+const purse=n=>Math.round(n*(asc>=6?.75:1))
 function win(){
   battles++
   if(has(5))heal(4)
-  if(stage===2)return finish(true)
-  if(stage===1)return treasure()
-  draft(foe[0]+' defeated')
+  const coins=purse([12+Math.floor(Math.random()*9),28+Math.floor(Math.random()*11),80][stage])
+  gold+=coins;node.done=true;node.reward=coins;save('reward')
+  rewards()
 }
-function take(i){
-  if(phase!=='reward')return
-  if(i>=0)deck.push(choices[i])
-  chart()
+function rewards(){
+  const coins=node.reward
+  if(stage===2&&act===2)return finish(true)
+  if(stage===2)return node.claimed?draft('The queen’s hoard','boss'):treasure('boss',`${foe?foe[0]:'The queen'} falls · +${coins} gold`)
+  if(stage===1)return node.claimed?draft('Elite defeated','elite'):treasure('elite',`Elite defeated · +${coins} gold`)
+  draft(`${foe?foe[0]:'Victory'} · +${coins} gold`,'duel')
 }
 function finish(won){
-  phase='finished'
-  main.innerHTML=`<small>❦ Gutenberg’s Fable ❦</small><h1>${won?'The manuscript is yours':'Your tale ends here'}</h1>${won?scene('victory'):`<img style="height:30vh" src="assets/${opponent}.webp" alt="">`}<p>${hero[0]} · ${battles} victories · ${owned.length} relic${owned.length===1?'':'s'}</p><button class="action" data-action="menu">Begin another tale</button>`
+  phase='finished';clearSave()
+  if(won)unlock(heroIndex,asc+1)
+  main.innerHTML=`<small>❦ Gutenberg’s Fable ❦</small><h1>${won?'The manuscript is yours':'Your tale ends here'}</h1>${won?scene('victory'):`<img style="height:30vh" src="assets/${artOf(opponent||'dragon')}.webp" alt="">`}<p>${hero[0]}${asc?' · Ascension '+asc:''} · Act ${acts[act-1].numeral} · ${battles} victories · ${owned.length} relic${owned.length===1?'':'s'}</p>${won&&asc<10?`<p>Ascension ${asc+1} is now open for the ${hero[0]}.</p>`:''}<button class="action" data-action="menu">Begin another tale</button>`
 }
 
-// Each relic's index is also its position in the illustrated inventory.
+// Each relic: name, rules, owner (hero index, -1 shared), strategy, key. Relics 0-8 follow relics.webp.
 const relics=[
- ['Sun Guard',heroes[0][4]],['Moonfire',heroes[1][4]],['Sleight of Hand',heroes[2][4]],
- ['Royal Seal','Gain 6 block on the first turn of each battle.'],
- ['Book of Hours','Draw one extra card at the start of each battle.'],
- ['Abbey Honey','Heal 4 HP after every victory.'],
- ['Garnet Heart','Raise maximum health by 10 and heal 10 immediately.'],
- ['Winged Boot','Gain 1 extra energy on the first turn of each battle.'],
- ['Pilgrim’s Lamp','Apply 5 burn at the start of each battle.']
+ ['Sun Guard',heroes[0][4],0],['Moonfire',heroes[1][4],1],['Sleight of Hand',heroes[2][4],2],
+ ['Royal Seal','Gain 6 block on the first turn of each battle.',-1],
+ ['Book of Hours','Draw one extra card at the start of each battle.',-1],
+ ['Abbey Honey','Heal 4 HP after every victory.',-1],
+ ['Garnet Heart','Raise maximum health by 10 and heal 10 immediately.',-1],
+ ['Winged Boot','Gain 1 extra energy on the first turn of each battle.',-1],
+ ['Pilgrim’s Lamp','Apply 5 burn at the start of each battle.',-1],
+ ['Iron Rampart','At the end of your turn, keep up to 10 block.',0,'bulwark','rampart'],
+ ['Bastion Bracer','Whenever a card gives you block, gain 2 more.',0,'bulwark','bracer'],
+ ['Lion Standard','Start each fight with 2 Valor.',0,'valor','lion'],
+ ['Knight’s Spurs','Whenever you play your third attack in a turn, gain 1 Valor.',0,'valor','spurs'],
+ ['Crown of Thorns','The first time you lose HP on your turn, draw 1 card.',0,'martyr','thorns'],
+ ['Bleeding Heart','Whenever you lose HP, deal 3 damage to the enemy.',0,'martyr','heart'],
+ ['Ember Censer','Whenever you apply burn, apply 2 more.',1,'fire','censer'],
+ ['Fire Opal','Each hit from your attacks deals 1 more damage for every 4 burn on the enemy.',1,'fire','opal'],
+ ['Lodestone','Unspent energy carries over to your next turn, up to 2.',1,'arcane','lodestone'],
+ ['Mirror of Echoes','The first card you play each fight is played twice.',1,'arcane','mirror'],
+ ['Winter Crown','Start each fight with 5 frost on the enemy.',1,'frost','crown'],
+ ['Rime Locket','Whenever you apply frost, gain 2 block.',1,'frost','locket'],
+ ['Knife Belt','Start each turn with a Thrown Knife in your hand.',2,'blades','belt'],
+ ['Juggler’s Ring','Whenever you play your fourth card in a turn, gain 1 energy.',2,'blades','ring'],
+ ['Smoke Pouch','Whenever you discard a card without playing it, gain 2 block.',2,'shadow','pouch'],
+ ['Loaded Dice','Draw 1 extra card at the start of each turn.',2,'shadow','dice'],
+ ['Hunter’s Horn','Start each fight with 3 Mark on the enemy.',2,'mark','horn'],
+ ['Barbed Arrowhead','Whenever you apply Mark, apply 1 more.',2,'mark','barb']
 ]
+const R=Object.fromEntries(relics.map((r,i)=>[r[4],i]).filter(([k])=>k))
 const sites={
- battle:[0,'Duel','Win a card draft.'],
- elite:[1,'Elite','Win a relic and a card draft.'],
- rest:[2,'Abbey','Recover 14 health or remove a card.'],
+ battle:[0,'Duel','Win gold and a card draft.'],
+ elite:[1,'Elite','Win gold, a relic and a card draft.'],
+ rest:[2,'Abbey','Heal, erase a card or illuminate one.'],
  treasure:[3,'Vault','Choose a permanent relic for this run.'],
  ink:[4,'Scribe','Add a card to your deck without a fight.'],
- boss:[5,'Crown Eater','Defeat the Crown Eater to win.']
+ boss:[5,'Boss','Defeat the guardian of the road.'],
+ shop:[0,'Merchant','Spend gold on cards, relics and erasures.','⚖'],
+ event:[1,'Wayside','Something waits on the road.','?']
 }
-// Map, route buttons and key all use the same six manuscript miniatures.
-function placeName(n){
- return n.enemy?beasts[n.enemy][0]:sites[n.type][1]
-}
+function placeName(n){return n.enemy?beasts[n.enemy][0]:sites[n.type][1]}
 function landmark(type,id){
- if(id&&!['wolf','axeman','dragon'].includes(id))
-   return `<span class="portraitPin ${type}" aria-hidden="true"><img src="assets/${id}.webp" alt=""></span>`
- const cell=sites[type][0]
- return `<span class="landmark" aria-hidden="true" style="background-position:${cell%3*50}% ${Math.floor(cell/3)*100}%"></span>`
+ const pic=id&&artOf(id),o=id&&beasts[id][4]||{}
+ if(id&&!['wolf','axeman','dragon'].includes(pic))
+   return `<span class="portraitPin ${type} ${o.elder?'elder':''}" aria-hidden="true"><img src="assets/${pic}.webp" alt=""></span>`
+ const [cell,,,glyph]=sites[type]
+ if(glyph)return `<span class="landmark glyphpin" aria-hidden="true">${glyph}</span>`
+ return `<span class="landmark ${o.elder?'elder':''}" aria-hidden="true" style="background-position:${cell%3*50}% ${Math.floor(cell/3)*100}%"></span>`
 }
-let road,trail,owned,node,maxHP,battles
-const has=id=>owned.includes(id)
+let road,trail,owned,node,maxHP,battles,heroIndex,gold,act,asc,removeCost,seen,attacks,myTurn,thorned,mirror,picking
+const has=id=>owned.includes(typeof id==='string'?R[id]:id)
 const heal=n=>hp=Math.min(maxHP,hp+n)
 // Art is keyed by card, independent of the order in the rules table.
 // Nudge the irregular manuscript margins at the edges of the sheet.
@@ -430,6 +513,7 @@ const folios = {
 }
 const marginalia = ['quarrel','rush','pike','shell','tithe','swoop']
 // Strategy cards: six 3x2 sheets (strategies1 to strategies6.webp), read left to right.
+// These six sheets were drawn by Claude, not by the game's artist. See Art credits in the README.
 const plates=[
   ['slam','hold','fortress','banner','vow','gauntlet'],
   ['flurry','penance','shirt','crusade','bloodvow','fan'],
@@ -441,6 +525,7 @@ const plates=[
 const cell=n=>`background-position:${n%3*50}% ${Math.floor(n/3)*100}%`
 // Any card without a miniature falls back to an illuminated initial in its hero's colour.
 function miniature(id){
+  id=baseId(id)
   const n=marginalia.indexOf(id)
   if(n>=0)return `<span aria-hidden="true" class="art drawing"><span class="margin-art" style="${cell(n)}"></span></span>`
   const sheet=plates.findIndex(ids=>ids.includes(id))
@@ -450,32 +535,44 @@ function miniature(id){
   const image=pos ? `class="leaf" style="background-position:${pos[0]}% ${pos[1]}%"` : 'class="fox"'
   return `<span aria-hidden="true" class="art drawing"><span ${image}></span></span>`
 }
+// Relics 0-8 use relics.webp. Strategy relics show an illuminated initial until they have art.
 function relicIcon(n){
+  if(n>=9)return `<span aria-hidden="true" class="art relicmark" style="--hue:${heroes[relics[n][2]][2]}">${relics[n][0][0]}</span>`
   return `<span aria-hidden="true" class="art sheet3" style="background-position:${n%3*50}% ${Math.floor(n/3)*50}%"></span>`
 }
-function relicTile(id){
-  return `<div class="relic">${relicIcon(id)}<div><b>${relics[id][0]}</b><br>${relics[id][1]}</div></div>`
+function relicTile(id,note=''){
+  const r=relics[id],way=r[3]&&heroes[r[2]][7].find(s=>s[0]===r[3])[1]
+  return `<div class="relic">${relicIcon(id)}<div><b>${r[0]}</b>${way?` <i class="way">${heroes[r[2]][0]} · ${way}</i>`:''}<br>${r[1]}${note}</div></div>`
 }
 function bar(){
- return `<div class="row nav"><strong>${hero[0]} · ${hp}/${maxHP} HP</strong><button data-action="deck">Deck (${deck.length})</button><button data-action="relics">Relics (${owned.length})</button></div>`
+ return `<div class="row nav"><strong>${hero[0]} · ${hp}/${maxHP} HP · ${gold} gold</strong><button data-action="deck">Deck (${deck.length})</button><button data-action="relics">Relics (${owned.length})</button></div>`
 }
+
+// Map
+const rowsByAct=[
+ [['battle','battle','event'],['battle','shop','event'],['elite','battle','rest'],['treasure','treasure','treasure'],['battle','elite','event'],['shop','rest','elite'],['rest','battle','ink'],['boss']],
+ [['battle','event','battle'],['elite','shop','battle'],['event','battle','rest'],['treasure','treasure','treasure'],['elite','battle','shop'],['event','rest','elite'],['rest','rest','ink'],['boss']]
+]
 function generate(){
- const rows=[
-  ['battle','battle','ink'],['battle','treasure','ink'],['elite','battle','rest'],
-  ['treasure','treasure','treasure'],['battle','elite','battle'],['ink','rest','elite'],
-  ['rest','treasure','ink'],['boss']
- ]
- const map=rows.map((types,r)=>shuffle(types).map((type,c)=>({
+ const a=acts[act-1]
+ const map=rowsByAct[act-1].map((types,r)=>shuffle(types).map((type,c)=>({
    type,r,c,x:types.length===1?50:23+27*c+Math.random()*8-4,y:92-r*12,next:[]
  })))
  // Deal opponents once per map. No duplicate enemies within a row.
- for(const [type,ids] of Object.entries(ranks)){
-   let bag=shuffle(ids)
+ for(const type of ['battle','elite']){
+   let bag=shuffle(a[type])
    for(const row of map){
      const nodes=row.filter(n=>n.type===type)
-     if(nodes.length>bag.length)bag=shuffle(ids)
+     if(nodes.length>bag.length)bag=shuffle(a[type])
      for(const n of nodes)n.enemy=bag.pop()
    }
+ }
+ map[map.length-1][0].enemy=a.boss
+ // Events never repeat within a run.
+ let tales=shuffle(Object.keys(events).filter(id=>!seen.includes(id)))
+ for(const n of map.flat().filter(n=>n.type==='event')){
+   if(!tales.length)tales=shuffle(Object.keys(events))
+   n.event=tales.pop();seen.push(n.event)
  }
  // Straight roads guarantee reachability. Add a fork across each lane boundary
  // in one direction only, so two diagonals can never cross.
@@ -493,15 +590,18 @@ function generate(){
 function available(){return node?node.next:road[0]}
 function chart(){
  phase='map'
+ if(node){node.done=true;node.reward=0}
+ save('map')
  const open=available()
  const points=road.flat()
  const links=points.map(a=>a.next.map(b=>{
    const active=a===node,done=trail.includes(a)&&trail.includes(b)
    return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${done?'#186154':active?'#ae2914':'#785533'}" stroke-width="${active||done?4:2}" stroke-dasharray="${done?'none':'4 5'}" vector-effect="non-scaling-stroke"/>`
  }).join('')).join('')
- main.innerHTML=bar()+`<section class="atlas"><div class="map"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${links}</svg>`+
+ const a=acts[act-1]
+ main.innerHTML=bar()+`<section class="atlas"><div class="map act${act}"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${links}</svg>`+
  points.map(n=>`<button class="pin ${n.type} ${open.includes(n)?'open':trail.includes(n)?'done':''}" style="left:${n.x}%;top:${n.y}%" ${open.includes(n)?'':'disabled'} data-action="visit" data-index="${n.c}" title="${placeName(n)}" aria-label="${placeName(n)}, day ${n.r+1}${trail.includes(n)?', visited':''}">${landmark(n.type,n.enemy)}</button>`).join('')+
- `</div><aside><small>Day ${trail.length+1} of ${road.length}</small><h2>The King’s Road</h2><p>Travel upward. Choose a gold-rimmed stop.</p>`+
+ `</div><aside><small>Act ${a.numeral} · Day ${trail.length+1} of ${road.length}${asc?' · Ascension '+asc:''}</small><h2>${a.name}</h2><p>Travel upward. Choose a gold-rimmed stop.</p>`+
  open.slice().sort((a,b)=>a.x-b.x).map(n=>`<button class="route" data-action="visit" data-index="${n.c}">${landmark(n.type,n.enemy)}<span><b>${sites[n.type][1]} · ${['Left','Center','Right'][n.type==='boss'?1:n.c]}</b><br>${n.enemy?placeName(n)+' · '+sites[n.type][2]:sites[n.type][2]}</span></button>`).join('')+
  '<div class="legend">'+Object.keys(sites).map(type=>`<span>${landmark(type)}${sites[type][1]}</span>`).join('')+'</div><button class="action" data-action="bestiary">Bestiary</button></aside></section>'
  window.scrollTo(0,0)
@@ -512,56 +612,234 @@ function visit(c){
  const target=available().find(n=>n.c===c)
  if(!target)return
  node=target;trail.push(node)
- if(node.type==='treasure')return treasure()
- if(node.type==='ink')return draft('The travelling scribe')
- if(node.type==='rest'){
-   phase='rest'
-   main.innerHTML=bar()+scene('abbey')+'<h1>Abbey of Thorns</h1><p>The monks offer a bed or a clean page.</p><button class="action" data-action="heal">Heal 14 HP</button> <button class="action" data-action="forget">Remove a card</button>'
-   return
- }
+ save('node')
+ enter()
+}
+// Entering a stop is separate from choosing it, so a saved run can re-enter the stop it was on.
+function enter(){
+ if(node.type==='treasure')return treasure('vault')
+ if(node.type==='ink')return draft('The travelling scribe','duel')
+ if(node.type==='rest')return abbey()
+ if(node.type==='shop')return shop()
+ if(node.type==='event'&&!node.enemy)return tale(node.event)
  stage=node.type==='boss'?2:node.type==='elite'?1:0
  fight()
 }
-function forget(){
- phase='forget'
- main.innerHTML=bar()+'<h2>Erase one card</h2><div class="hand">'+deck.map((id,i)=>card(id,i,'erase')).join('')+'</div><button class="action" data-action="heal">Heal instead</button>'
+function abbey(){
+ phase='rest'
+ const mend=asc>=4?10:14
+ main.innerHTML=bar()+scene('abbey')+`<h1>Abbey of Thorns</h1><p>The monks offer a bed, a clean page or a gilded one.</p><div class="choices"><button class="action" data-action="heal">Heal ${mend} HP</button><button class="action" data-action="forget">Erase a card</button><button class="action" data-action="gild" ${deck.some(canUpgrade)?'':'disabled'}>Illuminate a card</button></div>`
 }
-function erase(i){if(phase==='forget'){deck.splice(i,1);chart()}}
-function treasure(){
- phase='treasure'
- choices=shuffle([3,4,5,6,7,8].filter(id=>!has(id))).slice(0,2)
- if(!choices.length)return chart()
- main.innerHTML=bar()+scene('vault')+'<h1>Choose a relic</h1><p>Its blessing lasts for this run.</p><div class="treasures">'+choices.map(id=>`<button class="paper" data-action="claim" data-index="${id}">${relicTile(id)}</button>`).join('')+'</div>'
+const restHeal=()=>{heal(asc>=4?10:14);chart()}
+function forget(){pickCard('Erase one card','It leaves your deck for the rest of the run.',()=>true,i=>{deck.splice(i,1);chart()},'Back',abbey)}
+function gild(){pickCard('Illuminate one card','Each card shows how it will read once illuminated.',canUpgrade,i=>{deck[i]+='+';chart()},'Back',abbey,true)}
+// A reusable deck picker for erasing, illuminating and copying cards.
+function pickCard(title,text,filter,done,skip='Skip',back=chart,preview=false){
+ phase='pick';picking={done,back}
+ main.innerHTML=bar()+`<h2>${title}</h2><p>${text}</p><div class="hand">`+deck.map((id,i)=>filter(id)?card(preview?id+'+':id,i,'pick'):'').join('')+`</div><button class="action" data-action="pickskip">${skip}</button>`
 }
+function picked(i){if(phase==='pick'&&deck[i]){phase='busy';picking.done(i)}}
+function treasure(kind,title=''){
+ phase='treasure';node.pending=kind
+ const mine=[3,4,5,6,7,8,...relics.map((r,i)=>r[2]===heroIndex&&r[4]?i:-1).filter(i=>i>=0)].filter(id=>!has(id))
+ choices=shuffle(mine).slice(0,kind==='elite'?2:3)
+ if(!choices.length)return kind==='vault'?chart():draft(title,kind==='boss'?'boss':'elite')
+ main.innerHTML=bar()+scene('vault')+(title?`<small>${title}</small>`:'')+'<h1>Choose a relic</h1><p>Its blessing lasts for this run.</p><div class="treasures">'+choices.map(id=>`<button class="paper" data-action="claim" data-index="${id}">${relicTile(id)}</button>`).join('')+'</div>'
+}
+function gainRelic(id){owned.push(id);if(id===6){maxHP+=10;heal(10)}}
 function claim(id){
  if(phase!=='treasure'||!choices.includes(id))return
- owned.push(id)
- if(id===6){maxHP+=10;heal(10)}
- if(node.type==='elite')draft('Elite defeated')
+ gainRelic(id)
+ if(node.pending!=='vault'){node.claimed=true;save('reward')}
+ if(node.pending==='elite')draft('Elite defeated','elite')
+ else if(node.pending==='boss')draft('The queen’s hoard','boss')
  else chart()
 }
-function draft(title){
- phase='reward'
- choices=shuffle(Object.keys(cards).filter(id=>(cards[id].h===heroes.indexOf(hero)||cards[id].s==='bestiary')&&!cards[id].tok)).slice(0,3)
+// Drafts weight rarity by where the reward comes from. Bosses always offer rares.
+function pool(r){return Object.keys(cards).filter(id=>(cards[id].h===heroIndex||cards[id].s==='bestiary')&&!cards[id].tok&&cards[id].r!=='b'&&(!r||cards[id].r===r))}
+function roll(kind){const x=Math.random();return kind==='boss'?'r':kind==='elite'?(x<.15?'r':x<.6?'u':'c'):(x<.07?'r':x<.4?'u':'c')}
+function offer(kind,n=3){
+ const out=[]
+ for(let k=0;k<n*6&&out.length<n;k++){
+   const options=pool(roll(kind)).filter(id=>!out.includes(id))
+   if(options.length)out.push(options[Math.floor(Math.random()*options.length)])
+ }
+ return out
+}
+function draft(title,kind){
+ phase='reward';node.pending=kind
+ choices=offer(kind)
  main.innerHTML=bar()+scene(node.type==='ink'?'scribe':'victory')+`<small>${title}</small><h1>Inscribe a card</h1><p>Choose one card to keep for the rest of the run.</p><div class="hand">${choices.map((id,i)=>card(id,i,'take')).join('')}</div><button class="action" data-action="take" data-index="-1">Skip reward</button>`
 }
+function take(i){
+ if(phase!=='reward')return
+ if(i>=0)deck.push(choices[i])
+ if(node.pending==='boss'&&act===1)return nextAct()
+ chart()
+}
+function nextAct(){
+ phase='act';act=2
+ const mended=asc>=9?0:Math.ceil((maxHP-hp)/2)
+ hp+=mended;road=generate();trail=[];node=null;save('map')
+ main.innerHTML=bar()+scene('victory')+`<small>Act II</small><h1>${acts[1].name}</h1><p>Redwing’s eyrie is empty and the Crown Eater’s road lies open. The beasts ahead are older and meaner.${mended?` You rest at the road’s edge and recover ${mended} HP.`:''}</p><button class="action" data-action="onward">Take the road</button>`
+}
+
+// Merchant
+const price=n=>Math.round(n*(asc>=8?1.2:1)*(.9+Math.random()*.2))
+function stock(){
+ const cardsFor=[...['c','c','u','u','r'].map(r=>{const o=pool(r);return o[Math.floor(Math.random()*o.length)]}),...shuffle(marginalia).slice(0,1)]
+ const uniq=[...new Set(cardsFor)]
+ const sale=Math.floor(Math.random()*uniq.length)
+ const relicOptions=shuffle([3,4,5,6,7,8,...relics.map((r,i)=>r[2]===heroIndex&&r[4]?i:-1).filter(i=>i>=0)].filter(id=>!has(id))).slice(0,2)
+ return {cards:uniq.map((id,i)=>({id,cost:Math.round(price({c:48,u:72,r:130}[cards[id].r])*(i===sale?.5:1)),sale:i===sale})),
+   relics:relicOptions.map(id=>({id,cost:price(relics[id][4]?165:145)})),erased:false}
+}
+function shop(){
+ phase='shop'
+ if(!node.stock){node.stock=stock();save('node')}
+ const s=node.stock,erase=Math.round(removeCost*(asc>=8?1.2:1))
+ const tagFor=(cost,sold,sale)=>`<span class="price ${sold?'sold':''}">${sold?'Sold':cost+' gold'+(sale?' · sale':'')}</span>`
+ main.innerHTML=bar()+scene('vault')+'<h1>The Merchant’s Cart</h1><p>A pedlar spreads his wares on a cloth by the road.</p><h3>Cards</h3><div class="hand">'+
+  s.cards.map((it,i)=>card(it.id,i,'buy',tagFor(it.cost,it.sold,it.sale)).replace('data-action="buy"',`data-action="buy" ${it.sold||gold<it.cost?'disabled':''}`)).join('')+
+  '</div><h3>Relics</h3><div class="treasures">'+s.relics.map((it,i)=>`<button class="paper" data-action="buyrelic" data-index="${i}" ${it.sold||gold<it.cost?'disabled':''}>${relicTile(it.id,'<br>'+tagFor(it.cost,it.sold))}</button>`).join('')+
+  `</div><h3>Services</h3><div class="choices"><button class="action" data-action="erasebuy" ${s.erased||gold<erase?'disabled':''}>${s.erased?'Erasure used':'Erase a card · '+erase+' gold'}</button><button class="action" data-action="leave">Leave the cart</button></div>`
+}
+function buy(i){
+ const it=node.stock&&node.stock.cards[i]
+ if(phase!=='shop'||!it||it.sold||gold<it.cost)return
+ gold-=it.cost;it.sold=true;deck.push(it.id);save('node');shop()
+}
+function buyRelic(i){
+ const it=node.stock&&node.stock.relics[i]
+ if(phase!=='shop'||!it||it.sold||gold<it.cost)return
+ gold-=it.cost;it.sold=true;gainRelic(it.id);save('node');shop()
+}
+function eraseBuy(){
+ const cost=Math.round(removeCost*(asc>=8?1.2:1))
+ if(phase!=='shop'||node.stock.erased||gold<cost)return
+ pickCard('Erase one card',`The merchant scrapes it from the page for ${cost} gold.`,()=>true,i=>{deck.splice(i,1);gold-=cost;removeCost+=25;node.stock.erased=true;save('node');shop()},'Back',shop)
+}
+
+// Wayside events. Each option: label, note, test, outcome. An outcome returns the closing text,
+// or opens another screen itself and returns nothing.
+const randomUpgrade=n=>{const ids=shuffle(deck.map((id,i)=>canUpgrade(id)?i:-1).filter(i=>i>=0)).slice(0,n);ids.forEach(i=>deck[i]+='+');return ids.length}
+const events={
+ shrine:{title:'The Wayside Shrine',scene:'abbey',text:'A saint carved into a hollow oak watches the road. Coins glint in the moss at her feet.',options:[
+  ['Pray','Heal 12 HP.',()=>true,()=>{heal(12);return 'The bark is warm under your hand. Your wounds close a little.'}],
+  ['Take the coins','Gain 45 gold. Lose 6 HP.',()=>true,()=>{gold+=45;lose(6);return 'Thorns hide under the moss. You bleed for the silver.'}],
+  ['Leave an offering','Pay 30 gold. Illuminate 2 random cards.',()=>gold>=30,()=>{gold-=30;const n=randomUpgrade(2);return n?'Two pages of your book catch the light and stay that way.':'Nothing in your book needs her blessing.'}]]},
+ dice:{title:'The Gambling Monks',scene:'abbey',text:'Three monks crouch over a pair of bone dice. One rattles a cup and grins at you.',options:[
+  ['Wager 30 gold','Even odds to win 60.',()=>gold>=30,()=>{if(Math.random()<.5){gold+=30;return 'Double sixes. The monks groan and pay up.'}gold-=30;return 'Snake eyes. The monks pocket your coins with a blessing.'}],
+  ['Palm the dice','Thief only. Gain 50 gold.',()=>heroIndex===2,()=>{gold+=50;return 'The dice land how you like. The monks never notice.'}],
+  ['Walk on','',()=>true,()=>'You leave them to their sin.']]},
+ illuminator:{title:'The Old Illuminator',scene:'scribe',text:'An old scribe with gold leaf on his fingertips offers to finish a page of your book.',options:[
+  ['Let him work','Illuminate a card of your choice.',()=>deck.some(canUpgrade),()=>{gild2();}],
+  ['Pay for two pages','Pay 40 gold. Illuminate 2 random cards.',()=>gold>=40,()=>{gold-=40;randomUpgrade(2);return 'He hums while he works and charges you for the gold leaf.'}],
+  ['Decline','',()=>true,()=>'He shrugs and goes back to his page.']]},
+ goose:{title:'The Toll Goose',scene:'',text:'A goose in a tin helmet blocks the bridge and hisses for payment.',options:[
+  ['Pay the toll','Pay 20 gold.',()=>gold>=20,()=>{gold-=20;return 'The goose bites the coin, then waddles aside.'}],
+  ['Wade across','Lose 7 HP.',()=>true,()=>{lose(7);return 'The river is colder and faster than it looked.'}],
+  ['Fight for the bridge','Fight a Pike Goose for its usual rewards.',()=>true,()=>{node.enemy=act===1?'goose':'goose2';stage=0;save('node');fight()}]]},
+ garden:{title:'The Hermit’s Garden',scene:'abbey',text:'Rows of black berries grow behind a hermit’s hut. He waves you in.',options:[
+  ['Eat your fill','Heal 18 HP.',()=>true,()=>{heal(18);return 'Sweet and sharp. You sleep in the shade for an hour.'}],
+  ['Take a cutting','Raise maximum HP by 5.',()=>true,()=>{maxHP+=5;hp+=5;return 'You tuck the cutting in your pack. It keeps you strong.'}]]},
+ knight:{title:'The Fallen Knight',scene:'',text:'A knight lies under a broken banner, still clutching a sealed letter.',options:[
+  ['Read his orders','Gain a random rare card. Lose 6 HP.',()=>true,()=>{const r=pool('r');const id=r[Math.floor(Math.random()*r.length)];deck.push(id);lose(6);return `His last orders teach you ${cards[id].n}. A snapped blade cuts your palm as you take the letter.`}],
+  ['Search his pack','Gain 40 gold.',()=>true,()=>{gold+=40;return 'His purse is heavier than his sword.'}],
+  ['Bury him','Erase a card.',()=>deck.length>1,()=>{pickCard('Bury a card with him','It leaves your deck for the rest of the run.',()=>true,i=>{deck.splice(i,1);settle('You lay him to rest and leave something of yours beside him.')},'Keep your cards',()=>settle('You lay him to rest.'))}]]},
+ library:{title:'The Burning Library',scene:'scribe',text:'Smoke pours from a chapel library. Books are still on the shelves.',options:[
+  ['Rescue a book','Lose 5 HP. Choose a card to keep.',()=>true,()=>{lose(5);node.done=true;save('map');draft('Saved from the flames','elite')}],
+  ['Warm your hands','Heal 8 HP.',()=>true,()=>{heal(8);return 'It is a shame about the books.'}]]},
+ pool:{title:'The Mirror Pool',scene:'',text:'Still water in a stone basin shows your face, and something standing behind it.',options:[
+  ['Reach in','Copy a card in your deck. Lose 4 maximum HP.',()=>true,()=>{pickCard('Copy one card','The pool gives back what you show it.',()=>true,i=>{deck.push(deck[i]);maxHP-=4;hp=Math.min(hp,maxHP);settle('Your hand comes back cold, holding two of the same page.')},'Pull back',()=>settle('You pull your hand out before the water closes.'))}],
+  ['Wash your hands','Erase a card.',()=>deck.length>1,()=>{pickCard('Wash one card away','It leaves your deck for the rest of the run.',()=>true,i=>{deck.splice(i,1);settle('The ink runs off into the water.')},'Keep your cards',()=>settle('You dry your hands on your cloak.'))}],
+  ['Leave','',()=>true,()=>'You do not look back.']]}
+}
+function gild2(){pickCard('Illuminate one card','The old man waits with his brush.',canUpgrade,i=>{deck[i]+='+';settle('The gold leaf takes. The page is finer than before.')},'Never mind',()=>settle('He shrugs and goes back to his page.'),true)}
+function tale(id){
+ phase='event'
+ const e=events[id]
+ main.innerHTML=bar()+(e.scene?scene(e.scene):'')+`<small>Wayside</small><h1>${e.title}</h1><p>${e.text}</p><div class="choices column">`+e.options.map(([label,note,can],i)=>`<button class="route" data-action="choose" data-index="${i}" ${can()?'':'disabled'}><b>${label}</b>${note?'<br>'+note:''}</button>`).join('')+'</div>'
+}
+function choose(i){
+ if(phase!=='event')return
+ const opt=events[node.event].options[i]
+ if(!opt||!opt[2]())return
+ phase='busy'
+ const result=opt[3]()
+ if(typeof result==='string')settle(result)
+}
+function settle(text){
+ node.done=true;save('map')
+ phase='event-done'
+ main.innerHTML=bar()+`<h1>${events[node.event].title}</h1><p>${text}</p><button class="action" data-action="onward">Continue</button>`
+}
+
 function archive(){
  const list=ids=>'<div class="hand">'+ids.map((id,i)=>card(id,i,'read')).join('')+'</div>'
- show('<div class="collection"><h2>The card book</h2><p>Every hero starts with Strikes and Guards, then drafts their own cards plus the shared Bestiary cards.</p>'+list(['cut','guard'])+'<h2>Bestiary cards</h2><p>Any hero can draft these.</p>'+list(marginalia)+
-  heroes.map(([name,,,,,,,ways],h)=>'<h2>'+name+'</h2>'+ways.map(([key,title,about])=>'<h3>'+title+'</h3><p>'+about+'</p>'+list(Object.keys(cards).filter(id=>cards[id].h===h&&cards[id].s===key))).join('')).join('')+
-  '<h2>Keywords</h2>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'.</b> '+v+'</p>').join('')+
-  '<h2>Relics</h2>'+relics.map((_,i)=>relicTile(i)).join('')+'</div>')
+ show('<div class="collection"><h2>The card book</h2><p>Every hero starts with Strikes and Guards, then drafts their own cards plus the shared Bestiary cards. Rare cards turn up less often. Abbeys and some wayside stops illuminate a card, which improves it for the rest of the run.</p>'+list(['cut','guard'])+'<h2>Bestiary cards</h2><p>Any hero can draft these.</p>'+list(marginalia)+
+  heroes.map(([name,,,,,,,ways],h)=>'<h2>'+name+'</h2>'+ways.map(([key,title,about])=>'<h3>'+title+'</h3><p>'+about+'</p>'+list(Object.keys(cards).filter(id=>cards[id].h===h&&cards[id].s===key))+relics.map((r,i)=>r[2]===h&&r[3]===key?relicTile(i):'').join('')).join('')).join('')+
+  '<p class="credit">Strategy card miniatures (the 36 cards added with the hero strategies) were drawn by Claude. All other art is the game’s original artwork.</p><h2>Keywords</h2>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'.</b> '+v+'</p>').join('')+
+  '<h2>Relics for every hero</h2>'+relics.map((r,i)=>r[2]<0?relicTile(i):'').join('')+
+  '<h2>Ascension</h2>'+ascensions.map((t,i)=>'<p><b>'+(i+1)+'.</b> '+t+'</p>').join('')+'</div>')
 }
+
+// Saving. The run is stored after every stop so a refresh resumes where it left off.
+// A fight in progress restarts from its first turn.
+const SAVE='gutenbergs-fable-run',ASC='gutenbergs-fable-ascension'
+const store={get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},drop:k=>{try{localStorage.removeItem(k)}catch(e){}}}
+function save(screen){
+ if(!hero)return
+ store.set(SAVE,{v:1,screen,heroIndex,deck,hp,maxHP,gold,owned,act,battles,asc,removeCost,seen,stage,
+  road:road.map(row=>row.map(({next,...n})=>({...n,next:next.map(m=>m.c)}))),trail:trail.map(n=>[n.r,n.c])})
+}
+const saved=()=>!!store.get(SAVE)
+const clearSave=()=>store.drop(SAVE)
+function resume(){
+ const s=store.get(SAVE)
+ if(!s){title();return}
+ ;({heroIndex,deck,hp,maxHP,gold,owned,act,battles,asc,removeCost,seen,stage}=s)
+ hero=heroes[heroIndex]
+ road=s.road.map(row=>row.map(n=>({...n})))
+ road.forEach((row,r)=>row.forEach(n=>n.next=n.next.map(c=>road[r+1].find(m=>m.c===c))))
+ trail=s.trail.map(([r,c])=>road[r].find(n=>n.c===c))
+ node=trail[trail.length-1]||null
+ if(s.screen==='reward'&&node&&node.reward)return rewards()
+ if(s.screen==='node'&&node&&!node.done)return enter()
+ chart()
+}
+
+// Ascension: win at your highest level to open the next one for that hero.
+const ascensions=[
+ 'Elites have 15% more HP.',
+ 'Duel foes deal 1 more damage.',
+ 'Bosses have 15% more HP.',
+ 'Abbeys heal 10 HP instead of 14.',
+ 'Start with 5 less maximum HP.',
+ 'Fights pay 25% less gold.',
+ 'Elites deal 2 more damage.',
+ 'The merchant charges 20% more.',
+ 'No rest between acts.',
+ 'Bosses deal 3 more damage.'
+]
+const unlocked=h=>(store.get(ASC)||{})[h]||0
+const chosenAsc=h=>((store.get(ASC)||{}).pick||{})[h]||0
+function unlock(h,level){const a=store.get(ASC)||{};a[h]=Math.max(a[h]||0,Math.min(10,level));store.set(ASC,a)}
+function pickAsc(h,step){const a=store.get(ASC)||{};a.pick=a.pick||{};a.pick[h]=Math.max(0,Math.min(unlocked(h),chosenAsc(h)+step));store.set(ASC,a);menu()}
 
 // A single listener also handles controls created after a screen change.
 const actions = new Map(Object.entries({
-  menu, archive, bestiary, start, play, take, visit, claim, erase, forget,
-  end: endTurn, deck: inspect,
+  menu, archive, bestiary, start, play, take, visit, claim, forget, gild, buy, choose, resume,
+  pick: picked, end: endTurn, deck: inspect, buyrelic: buyRelic, erasebuy: eraseBuy,
+  pickskip: () => { if (phase==='pick') { phase='busy'; picking.back() } },
+  leave: () => phase==='shop' && chart(),
+  onward: () => ['act','event-done'].includes(phase) && chart(),
+  ascup: h => pickAsc(h,1), ascdown: h => pickAsc(h,-1),
   help: () => document.querySelector('#help').click(),
   close: () => modal.close(),
-  abandon: () => { modal.close(); title() },
-  relics: () => show(owned.map(relicTile).join('')),
-  heal: () => { heal(14); chart() }
+  abandon: () => { modal.close(); clearSave(); title() },
+  relics: () => show(owned.map(i=>relicTile(i)).join('')),
+  heal: () => phase==='rest' && restHeal()
 }))
 document.addEventListener('click', event => {
   const button = event.target.closest('button[data-action]')
@@ -575,6 +853,11 @@ const titleMarkup=main.innerHTML
 function title(){
   phase='title'
   main.innerHTML=titleMarkup
+  if(saved()){
+    const nav=main.querySelector('.cover nav'),begin=nav.querySelector('[data-action="menu"]')
+    begin.classList.remove('action');begin.textContent='Begin a new tale'
+    nav.insertAdjacentHTML('afterbegin','<button class="action" data-action="resume">Continue the tale</button>')
+  }
   window.scrollTo(0,0)
 }
-phase='title'
+title()
