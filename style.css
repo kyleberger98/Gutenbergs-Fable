@@ -305,3 +305,22 @@ dialog .art-option{color:#ffeac1}
 .art-row{display:flex;justify-content:flex-start;margin:-8px 0 8px}
 .art-row .art-control{width:auto;max-width:min(420px,100%);margin:0}
 @media(max-width:720px){.art-row{margin:-4px 0 6px}.art-row .art-control{max-width:100%;width:100%}.art-control .art-carry{display:inline}}
+/* Act III, the Last Scriptorium */
+.scrip-art{display:inline-block;background:#f6e6c3 url(assets/expansion/scriptorium-icons.webp) no-repeat;background-size:300% 300%;aspect-ratio:1;flex:none}
+.landmark.scrip-art{display:block;background-origin:content-box;background-clip:content-box;background-color:#ffebbc}
+.scrip-tell{display:block;width:100%;border:2px solid #a67b43;border-radius:50%;box-shadow:0 2px 6px #0004}
+.map.act3{background-image:url(assets/expansion/scriptorium-map.webp)}
+.pin.material{width:46px;height:46px;border:2px solid #b0842f}
+.vignette.scrip{background-image:url(assets/expansion/scriptorium-scenes.webp);background-size:200% 200%}
+dialog .vignette.scrip{width:clamp(120px,24vh,200px)}
+.intro{max-width:34em;margin:0 auto 14px}
+.material-art{display:block;width:clamp(110px,20vh,170px);margin:12px auto 18px;border:4px double #a67b43;border-radius:50%}
+.mat{display:inline-flex;align-items:center;gap:4px}
+.mat .scrip-art{width:22px;border-radius:50%}
+.card .redact{display:flex;align-items:center;gap:6px;margin-top:6px;padding:4px 6px;background:#8f261d;color:#fff4dc;font-size:13px;line-height:1.25;border-radius:3px;text-align:left}
+.card .redact .scrip-art{width:26px;border-radius:50%}
+.card:has(.redact){box-shadow:0 0 0 3px #8f261d,0 6px 14px #0006}
+.card.sealed{opacity:.85}
+.card.sealed .drawing{position:relative;display:block;filter:grayscale(.6)}
+.card.sealed .drawing::after{content:'';position:absolute;inset:0;background:linear-gradient(to top right,transparent calc(50% - 3px),#8f261d calc(50% - 3px),#8f261d calc(50% + 3px),transparent calc(50% + 3px)),linear-gradient(to top left,transparent calc(50% - 3px),#8f261d calc(50% - 3px),#8f261d calc(50% + 3px),transparent calc(50% + 3px))}
+.seal .seal-icon{width:20px;border-radius:50%;margin-right:4px;vertical-align:middle}
