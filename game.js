@@ -70,6 +70,14 @@ beasts.dragon[4]={hint:'Brace for the Inferno on every fourth turn.'}
 beasts.illuminator=['The Mad Illuminator',105,[['Paint an Imp',0,'summon'],['Vermilion Stroke',17,'slash'],['Spatter',11,'ink']],'Paints an Ink Imp, then a Vermilion Stroke for 17 and a Spatter for 11. Two imps at most at once and three in all; when he can’t paint he spatters instead. The imps dissolve when he falls.',{art:'expansion/mad-illuminator',set:1,icon:'0% 0%',cues:{'Paint an Imp':'50% 0%','Vermilion Stroke':'100% 0%'},calls:{minion:'imp',live:2,total:3,fallback:'Spatter',arrive:' An Ink Imp crawls out of the green.',scatter:' The imps dissolve.'},intro:['100% 0%','The painter lifts his brush. Something small and wet crawls out of the green.'],hint:'Cut down the painter and his imps go with him.'}]
 beasts.imp=['Ink Imp',14,[['Bite',6,'claw']],'Bites every turn from the round after it is painted. Dissolves when the Illuminator falls.',{art:'expansion/ink-imp',vanish:1,small:1}]
 beasts.author=['The Author',165,[['Redaction',8,'ink'],['Quill Strike',17,'thrust'],['Full Stop',24,'stone']],'Redacts for 8 and marks the leftmost card in your hand: play it that turn or lose it for a turn. Then a Quill Strike for 17 and a Full Stop for 24.',{art:'expansion/author',author:1,icon:'0% 50%',cues:{'Redaction':'50% 50%','Quill Strike':'100% 50%'},intro:['0% 100%','He leaves a space for your name. The rest of the sentence is dry.'],hint:'On Redaction turns, play the marked card or lose it for a turn.'}]
+// The Crown Fair's Tournament: three fresh duels. Each gets the normal duel scaling for its day and ascension, once.
+beasts.squire=['Hare Squire',22,[['Feint',0,'windup'],['Jab',8,'thrust'],['Lunge',11,'thrust']],'Feints, jabs, then lunges.',{art:'expansion/hare-squire'}]
+beasts.chequer=['Chequer Knight',32,[['Mace',10,'axe'],['Brace',0,'fortify'],['Slam',15,'bash']],'Swings his mace, braces behind 6 armor, then slams.',{art:'expansion/chequer-knight',armor:6}]
+beasts.peacock=['Peacock Champion',44,[['Cut',9,'slash'],['Salute',0,'windup'],['Flourish',19,'crosscut']],'Cuts, salutes the crowd, then flourishes.',{art:'expansion/peacock-champion'}]
+// The Wild Hunt's three beasts. Each roams Act II days 4 to 6, scales like an elite on its day and gives its own trophy.
+beasts.hartboar=['Hartboar',68,[['Root',0,'windup'],['Charge',24,'charge'],['Gore',12,'gore']],'Roots, charges, then gores. Deal 15 damage to its HP while it roots and its next Charge is halved.',{art:'expansion/hartboar',boar:1}]
+beasts.moonstag=['Moon Stag',62,[['Moonrise',0,'fortify'],['Hoof',13,'stone'],['Moonfall',12,'lightning']],'Rises behind 10 armor that lasts until Moonfall, kicks, then Moonfall hits for its base plus whatever armor is left.',{art:'expansion/moon-stag',stag:1,armor:10}]
+beasts.cockatrice=['Cockatrice',58,[['Glare',6,'lightning'],['Talons',12,'claw'],['Crow',18,'breath']],'Glares, rakes, then crows. On a Glare turn, the first card you play that draws a card blinds it: the Glare drops to 0.',{art:'expansion/cockatrice',cock:1}]
 // Each act rolls one boss when its map is made. The choice is stored on the map's final node.
 const acts=[
  {name:'The King’s Road',numeral:'I',battle:['wolf','hare','boar','goose','guardpost'],elite:['axeman','snail','bishop','crypt'],bosses:['redwing','blackknight','jester']},
@@ -89,7 +97,7 @@ const alive=()=>foes.filter(e=>e.hp>0)
 // Intents are chosen at the start of each player turn and locked until the enemy acts.
 const intentOf=e=>e.intent||e.hits[(turn-1)%e.hits.length]
 // The False Saint's cup penalty adds to her Poisoned Grace; frost is subtracted once, after it.
-const swingOf=e=>{const [label,n]=intentOf(e);const add=label==='Poisoned Grace'?e.penalty||0:0;return n?Math.max(0,n+add-e.frost):0}
+const swingOf=e=>{const [label,n]=intentOf(e);const add=label==='Poisoned Grace'?e.penalty||0:label==='Moonfall'?e.armor:0;return n?Math.max(0,n+add-e.frost):0}
 // A raised pavise turns single-target attacks on the guard's allies onto the guard.
 const guardFor=e=>foes.find(g=>g!==e&&g.hp>0&&g.raised)
 function retarget(){if(!T||T.hp<=0)T=alive()[0]||T;return T}
@@ -281,6 +289,10 @@ function chooseIntent(e){
   // The Black Knight starts each guard turn with 10 armor. Breaking it lowers the next Open Steel.
   if(e.o.knight&&next[0]==='Raven Guard'){e.armor=10;e.broken=false;return next}
   if(e.o.knight&&next[0]==='Open Steel')return e.broken?e.steelLow:next
+  // The Hartboar's Root turn counts HP damage; 15 or more softens the next Charge.
+  if(e.o.boar&&next[0]==='Root'){e.rootDmg=0;return next}
+  if(e.o.cock&&next[0]==='Glare')e.blinded=false
+  if(e.o.boar&&next[0]==='Charge')return e.rootDmg>=15?e.chargeLow:next
   // The Jester's wager adds 9 until Last Laugh is paid.
   if(e.o.jester&&next[0]==='Fool’s Wager')return [next[0],next[1]+9,next[2]]
   if(e.o.saint&&next[0]==='Poisoned Grace'){e.penalty=0;graceOpen=true}
@@ -296,7 +308,11 @@ function onFall(e){
   if(e.o.calls)for(const r of alive().filter(f=>f.o.vanish)){r.hp=0;r.fled=true}
 }
 let fallNote=''
-function damageFoe(e,n){const was=e.hp;e.hp-=n;if(was>0&&e.hp<=0)onFall(e)}
+function damageFoe(e,n){
+  const was=e.hp;e.hp-=n
+  if(e.o.boar&&was>0&&intentOf(e)[0]==='Root'){const before=e.rootDmg;e.rootDmg+=Math.min(n,was);if(before<15&&e.rootDmg>=15)fallNote+=' The Hartboar is rattled: its next Charge drops to '+e.chargeLow[1]+'.'}
+  if(was>0&&e.hp<=0)onFall(e)
+}
 function bestiary(){
  const row=(id,rank)=>{const [name,,,tip,o={}]=beasts[id];return `<div class="relic beast ${o.elder?'elder':''}"><img src="assets/${artOf(id)}.webp" alt=""><div><b>${name}</b> · ${rank}<br>${tip}</div></div>`}
  // Act III lists only its own fighters; its first two days reuse the Crown Road's.
@@ -304,7 +320,8 @@ function bestiary(){
    const rank=a.shown&&a.bosses.includes(id)?'The final boss':a.bosses.includes(id)?'Boss, one per run':id===a.midboss?'Elite, on every road on day 3':id==='imp'?'Painted by the Mad Illuminator':a.elite.includes(id)?'Elite':'Duel',g=groups[id]
    if(!g)return row(id,rank)
    return (g.map?`<div class="relic beast"><span class="art crypt-map" style="background-position:${g.map}" aria-hidden="true"></span><div><b>${g.name}</b> · ${rank}<br>${g.tip}</div></div>`:'')+g.members.map(m=>row(m,rank+', '+g.name)).join('')
- }).join('')).join(''))
+ }).join('')).join('')+
+  '<h3>The Crown Fair and the Wild Hunt</h3><p>Optional stops beside ordinary ones: the Tournament on Act I day 5, the Wild Hunt on Act II days 4 to 6.</p>'+[...bouts.map(id=>[id,'Tournament']),...Object.keys(quarry).map(id=>[id,'Wild Hunt, trophy: '+relics[R[quarry[id]]][0]])].map(([id,rank])=>row(id,rank)).join(''))
 }
 // Each card: name, energy, kind, owner (hero index, -1 for shared), strategy, rarity (b basic, c common,
 // u uncommon, r rare), rules text, effect. up: the upgraded version's changes (cost, text, effect).
@@ -449,6 +466,8 @@ const bottles={
 }
 // The belt: two slots kept with the run. sipped: a potion was used this player turn.
 let belt=[null,null],sipped=false
+// Per-fight trophy state, and draws made while a card resolves (casting) for the Cockatrice and the Eye Feather.
+let tuskSpent=false,eyeSpent=false,cardDraws=0,casting=false,drawsBefore=0
 // Cursed Abbey relic numbers in one place: Courier's Spur turns, Silver Supper healing, Watchful Codex turns.
 const bargainNums={spur:[2,3],supper:3,codex:t=>t%2===0}
 const bottleIcon=(k,cls='')=>`<span class="bottle-art ${bottles[k][1]} ${cls}" aria-hidden="true" style="background-position:${bottles[k][2]}"></span>`
@@ -493,7 +512,7 @@ function show(html){
   if(!modal.open)modal.showModal()
   modal.scrollTop=0
 }
-document.querySelector('#help').onclick=()=>show('<h2>How to play</h2><p>Choose a hero and follow the gold-rimmed stops up the map to defeat the guardian of the King’s Road, take the Crown Road to its master, then climb to the Last Scriptorium, where the Author waits. The map shows which boss waits at the end of each road. Tap a card to play it. The red tab shows its energy cost. You get 3 energy each turn.</p><p>Check the enemy’s next attack. Block absorbs damage for one turn. Burn hurts the enemy before it attacks, then drops by 1.</p><p>End your turn to discard your hand and draw five more. The discard pile reshuffles when needed. Win a duel for gold and a card. Elites also grant relics. Visit abbeys to heal, erase a card or illuminate one. Vaults offer relics and scribes offer free cards. Merchants sell cards, relics and erasures for gold, and wayside stops hold small stories with choices. Your run saves after every stop, so you can close the page and continue later.</p><p>When more than one enemy appears, tap an enemy, or Tab to it and press Enter, to aim your attacks. Arrow keys switch targets. A raised pavise sends attacks on the guard’s allies to the guard; Pierce gets past it and Cleave hits every enemy.</p><p>Each hero has an ability beside their portrait, used once per turn at no energy cost: the Knight spends Resolve earned by blocking blows, the Wizard casts a spell woven from two schools of magic, and the Thief spends the Combo built by playing cards. Tap it to see the choices.</p><p>Each enemy shows its intent for the turn; a Bone Cantor spends a turn raising its fallen Levy unless you stop it, the Rat King’s court flees when he falls, and the Mad Illuminator’s imps dissolve with him. On a Redaction turn the Author marks the leftmost card in your hand: play it that turn or it is sealed until his next turn ends. Before the final battle you take one material: Gold Leaf, Scarlet Ink or Binder’s Shears.</p><p>Each starting card has two illuminated editions: the gilded card or an alternate edition with its own rules. A Printing House on the King’s Road and the Crown Road prints a copy of a card for 65 gold or writes a margin note on one for 35. A note works on that copy’s first play in each fight.</p><p>Two new stops sit on the King’s Road and the Crown Road. The Alchemist gives a free potion and sells one more for 30 gold; your belt holds two, and in a fight you can use one each turn for no energy. The Cursed Abbey offers a relic bound to a curse card, or lifts a curse you already carry.</p><p>Each hero drafts only their own cards, built around three strategies. Mix them: the strongest decks join two together.</p>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'.</b> '+v+'</p>').join(''))
+document.querySelector('#help').onclick=()=>show('<h2>How to play</h2><p>Choose a hero and follow the gold-rimmed stops up the map to defeat the guardian of the King’s Road, take the Crown Road to its master, then climb to the Last Scriptorium, where the Author waits. The map shows which boss waits at the end of each road. Tap a card to play it. The red tab shows its energy cost. You get 3 energy each turn.</p><p>Check the enemy’s next attack. Block absorbs damage for one turn. Burn hurts the enemy before it attacks, then drops by 1.</p><p>End your turn to discard your hand and draw five more. The discard pile reshuffles when needed. Win a duel for gold and a card. Elites also grant relics. Visit abbeys to heal, erase a card or illuminate one. Vaults offer relics and scribes offer free cards. Merchants sell cards, relics and erasures for gold, and wayside stops hold small stories with choices. Your run saves after every stop, so you can close the page and continue later.</p><p>When more than one enemy appears, tap an enemy, or Tab to it and press Enter, to aim your attacks. Arrow keys switch targets. A raised pavise sends attacks on the guard’s allies to the guard; Pierce gets past it and Cleave hits every enemy.</p><p>Each hero has an ability beside their portrait, used once per turn at no energy cost: the Knight spends Resolve earned by blocking blows, the Wizard casts a spell woven from two schools of magic, and the Thief spends the Combo built by playing cards. Tap it to see the choices.</p><p>Each enemy shows its intent for the turn; a Bone Cantor spends a turn raising its fallen Levy unless you stop it, the Rat King’s court flees when he falls, and the Mad Illuminator’s imps dissolve with him. On a Redaction turn the Author marks the leftmost card in your hand: play it that turn or it is sealed until his next turn ends. Before the final battle you take one material: Gold Leaf, Scarlet Ink or Binder’s Shears.</p><p>Each starting card has two illuminated editions: the gilded card or an alternate edition with its own rules. A Printing House on the King’s Road and the Crown Road prints a copy of a card for 65 gold or writes a margin note on one for 35. A note works on that copy’s first play in each fight.</p><p>Two new stops sit on the King’s Road and the Crown Road. The Alchemist gives a free potion and sells one more for 30 gold; your belt holds two, and in a fight you can use one each turn for no energy. The Cursed Abbey offers a relic bound to a curse card, or lifts a curse you already carry.</p><p>Some stops carry a second choice, shown with a small badge: the Gambler’s higher or lower, the Tournament’s three duels, the Ruined Library’s cards from other heroes, and in Act II a roaming beast to hunt for its trophy. Choosing the stop shows both before you commit.</p><p>Each hero drafts only their own cards, built around three strategies. Mix them: the strongest decks join two together.</p>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'.</b> '+v+'</p>').join(''))
 document.querySelector('#home').onclick=()=>{
   if(resolving)return
   if(!['title','menu','finished'].includes(phase)) show('<p>Abandon this run?</p><button data-action="abandon">Return to title</button> ')
@@ -532,16 +551,18 @@ function makeFoe(id,start){
   const fallback=o.swipe?['Swipe',lift(o.swipe),'claw']:o.calls?moves.find(h=>h[0]===o.calls.fallback):null
   return {uid:'e'+(uidNext++),id,name,max,hp:max,o,hits:moves,fallback,
     burn:start&&has(8)?5:0,frost:start&&has('crown')?5:0,mark:start&&has('horn')?3:0,armor:0,raised:!!o.guard,
-    called:0,steelLow:o.knight?['Open Steel',lift(12),'axe']:null,penalty:0,broken:false}
+    called:0,chargeLow:o.boar?['Charge',lift(12),'charge']:null,rootDmg:0,steelLow:o.knight?['Open Steel',lift(12),'axe']:null,penalty:0,broken:false}
 }
+// The fighter for this stop: the Tournament's current round or the hunted beast when that was chosen.
+const foeId=()=>node.took==='alt'&&node.alt==='tournament'?bouts[(node.tourney||{round:0}).round]:node.took==='alt'&&node.hunt?node.hunt:node.enemy
 function fight(){
   phase='battle'
   block=0
-  const members=groups[node.enemy]?groups[node.enemy].members:[node.enemy]
+  const who=foeId(),members=groups[who]?groups[who].members:[who]
   // Bosses and set pieces keep their numbers. Act III's Crown Road fights start where the Crown Road ended.
   const set=stage===2||(beasts[members[0]][4]||{}).set
   scaling={scale:set?0:node.r+(acts[act-1].lift||0),bump:[asc>=2?1:0,asc>=7?2:0,asc>=10?3:0][stage],tough:[1,asc>=1?1.15:1,asc>=3?1.15:1][stage],many:members.length>1}
-  uidNext=0;raise='none';bellRung=false;fallNote='';graceOpen=false;freshArts();freshRedact();inked=new Set();stung=new Set();stingNote='';sipped=false
+  uidNext=0;raise='none';bellRung=false;fallNote='';graceOpen=false;freshArts();freshRedact();inked=new Set();stung=new Set();stingNote='';sipped=false;tuskSpent=false;eyeSpent=false;cardDraws=0;casting=false
   foes=members.map(id=>makeFoe(id,true))
   // The day-4 material only counts in the final battle. It is read from the stop visited on the map.
   material=act===acts.length&&stage===2&&(trail.find(n=>n.material)||{}).material||null;matSpent=false;shorn=0
@@ -549,7 +570,7 @@ function fight(){
   T=foes[0];fallen=null;turn=0
   valor=has('lion')?2:0;lost=nextEnergy=0;echo=0;mirror=has('mirror')
   P={fortress:0,vow:0,shirt:0,bloodvow:0,everburn:0,font:0,permafrost:0,cuts:0,cutpurse:0,hunter:0}
-  pile=shuffle(deck);discard=[];hand=[];log=groups[node.enemy]?groups[node.enemy].tip:beasts[members[0]][3]
+  pile=shuffle(deck);discard=[];hand=[];log=groups[who]?groups[who].tip:beasts[members[0]][3]
   begin()
 }
 function begin(){
@@ -578,6 +599,7 @@ function begin(){
     else redact.at=hand.findIndex(id=>!cd(id).curse)
   }
   if(turn===1&&material==='leaf'){block+=12;matSpent=true}
+  if(turn===2&&has('antler'))block+=6
   log+=takeSting()
   render()
 }
@@ -635,6 +657,7 @@ function draw(n){
     if(!pile.length){pile=shuffle(discard);discard=[]}
     if(!pile.length) break
     const id=pile.pop();hand.push(id);sting(id)
+    if(casting)cardDraws++
   }
 }
 // All coordinates are measured from the rendered sprites, including on narrow screens.
@@ -769,7 +792,10 @@ function cast(i){
   retarget()
   // A raised pavise takes single-target attacks aimed at the guard's allies. Pierce and Cleave get past it.
   fallNote=''
-  const aim=T,guard=c.k==='atk'&&!c.pierce&&!c.cleave&&guardFor(T)
+  // Gilt Tusk: the first attack card each fight is played with Pierce.
+  const tusk=c.k==='atk'&&has('tusk')&&!tuskSpent
+  if(tusk)tuskSpent=true
+  const aim=T,guard=c.k==='atk'&&!c.pierce&&!tusk&&!c.cleave&&guardFor(T)
   if(guard)T=guard
   const struck=T
   const was={life:sumHP(),hps:foes.map(e=>Math.max(0,e.hp)),block,hp,burn:T.burn,frost:T.frost,mark:T.mark,valor,energy:energy-c.c,cards:hand.length-1}
@@ -780,7 +806,7 @@ function cast(i){
   if(c.laugh){}
   else if(mirror){times=2;mirror=false}
   else if(echo>0&&baseId(id)!=='echo'){times=2;echo--}
-  cleaving=!!c.cleave;piercing=!!c.pierce
+  cleaving=!!c.cleave;piercing=!!c.pierce||tusk;drawsBefore=cardDraws;casting=true
   // A second play (Echo or the Mirror) finds the next living enemy if the first one fell.
   for(let k=0;k<times&&(k===0||retarget().hp>0);k++)c.fx()
   cleaving=piercing=false
@@ -792,7 +818,13 @@ function cast(i){
   const dealt=was.life-sumHP(),e=struck
   const delta=(n,label)=>n>0&&'+'+n+' '+label
   log=c.n+(times>1?' (twice)':'')+(guard?' · the pavise takes it':'')+(c.cleave&&foes.length>1?' · every enemy':'')+' · '+[absorbed&&absorbed+' absorbed',dealt>0&&dealt+' damage',delta(block-was.block,'block'),delta(hp-was.hp,'HP'),hp<was.hp&&'−'+(was.hp-hp)+' HP',delta(e.burn-was.burn,'burn'),delta(e.frost-was.frost,'frost'),delta(e.mark-was.mark,'Mark'),delta(valor-was.valor,'Valor'),delta(energy-was.energy,'energy'),delta(hand.length-was.cards,hand.length-was.cards===1?'card':'cards'),c.k==='power'&&'Power active'].filter(Boolean).join(' · ')+fallNote+(raise==='pending'&&aim.o.corpse&&aim.hp<=0?' The Cantor begins a raising chant.':'')+(struck.o.calls&&struck.hp<=0&&foes.some(f=>f.fled)?struck.o.calls.scatter:'')
-  log+=readNote(id,c,struck)+takeSting()
+  log+=readNote(id,c,struck)+takeSting()+(tusk?' Gilt Tusk: Pierce.':'')
+  casting=false
+  // A card that drew a card: the Eye Feather's energy, once a fight, and the Cockatrice's Glare, on its Glare turn.
+  if(cardDraws>drawsBefore){
+    if(has('eye')&&!eyeSpent){eyeSpent=true;energy++;log+=' Eye Feather: +1 energy.'}
+    for(const e of alive())if(e.o.cock&&!e.blinded&&intentOf(e)[0]==='Glare'&&intentOf(e)[1]){e.blinded=true;e.intent=['Glare',0,intentOf(e)[2]];log+=' The Cockatrice is blinded: its Glare drops to 0.'}
+  }
   if(!c.laugh)noteArt(c)
   return {c,dealt,struck,was,aim}
 }
@@ -828,7 +860,7 @@ async function endTurn(){
     soaked+=Math.min(block,swing)
     block=Math.max(0,block-swing)
     const drain=move==='drain'?Math.min(loss,e.o.drain||4,e.max-e.hp):0
-    e.armor=move==='fortify'?(e.o.armor||8):move==='protect'&&!foes.some(f=>f!==e&&f.hp>0)?6:0
+    e.armor=move==='fortify'?(e.o.armor||8):e.o.stag&&label==='Hoof'?e.armor:move==='protect'&&!foes.some(f=>f!==e&&f.hp>0)?6:0
     if(e.o.guard)e.raised=move==='protect'
     let extra=''
     if(move==='raise'){
@@ -899,6 +931,10 @@ function foeUnit(e,i){
   const said=[]
   const tell=(col,caption,short)=>{said.push(short);return `<span class="tell" role="img" aria-label="${caption}" title="${caption}"><span class="tell-art" style="${tellTile(t,col)}"></span></span>`}
   let cue='',next=''
+  if(e.o.boar&&e.hp>0){if(label==='Root')next=`Rooting: ${Math.min(15,e.rootDmg)}/15 HP damage drops the next Charge from ${e.hits[1][1]} to ${e.chargeLow[1]}`;else if(label!=='Charge')next=''}
+  if(e.o.stag&&e.hp>0&&label==='Hoof')next=`Next: Moonfall ${e.hits[2][1]} + ${e.armor} armor left`
+  if(e.o.stag&&e.hp>0&&label==='Moonfall')next=`Moonfall: ${e.hits[2][1]} + ${e.armor} armor`
+  if(e.o.cock&&e.hp>0&&label==='Glare'&&n)next='Play a card that draws a card to blind it'
   if(e.o.knight&&e.hp>0){
     if(label==='Raven Guard'){cue=tell('50%',`Raven Guard: bash ${swingOf(e)}, ${e.armor} armor`,'');next=`Next: Open Steel ${e.broken?e.steelLow[1]:e.hits[1][1]}${e.broken?' (guard broken)':' unless the guard breaks'}`}
     else cue=tell('100%',`Open Steel: swing for ${swingOf(e)}`,'')
@@ -954,11 +990,15 @@ function win(){
   graceOpen=false;hand=hand.filter(id=>id!=='laugh');freshRedact()
   battles++
   if(has(5))heal(4)
+  if(node.took==='alt'&&node.alt==='tournament')return boutWon()
+  if(node.took==='alt'&&node.hunt)return huntDone()
   const coins=purse([12+Math.floor(Math.random()*9),28+Math.floor(Math.random()*11),80][stage])
   gold+=coins;node.done=true;node.reward=coins;save('reward')
   rewards()
 }
 function rewards(){
+  // A paid Tournament purse only owes its draft, if any.
+  if(node.tourney&&node.tourney.paid)return node.tourney.draft?draft(`The Tournament · ${boutPrize[node.tourney.round-1][2]}`,node.tourney.draft):chart()
   const coins=node.reward
   if(stage===2&&act===acts.length)return finish(true)
   const boss=beasts[node.enemy]?beasts[node.enemy][0]:'The guardian'
@@ -1007,7 +1047,11 @@ const relics=[
  // Cursed Abbey relics, each taken with its curse. Art in abbey-items.webp. Never in vaults, rewards or the merchant.
  ['Courier’s Spur','Gain 1 energy on turns 2 and 3.',-1,'','courier',{art:'0% 100%',sheet:'abbey',from:'The Cursed Abbey',curse:'shackles'}],
  ['Silver Supper','At the end of turn 2, if you are alive, heal 3 HP.',-1,'','supper',{art:'50% 100%',sheet:'abbey',from:'The Cursed Abbey',curse:'hunger'}],
- ['Watchful Codex','Draw 1 extra card on even turns.',-1,'','codex',{art:'100% 100%',sheet:'abbey',from:'The Cursed Abbey',curse:'bookworm'}]
+ ['Watchful Codex','Draw 1 extra card on even turns.',-1,'','codex',{art:'100% 100%',sheet:'abbey',from:'The Cursed Abbey',curse:'bookworm'}],
+ // Wild Hunt trophies, one per beast. Art in fair-prizes.webp's bottom row. Never in vaults, rewards or the merchant.
+ ['Gilt Tusk','Your first attack card each fight gains Pierce for that play.',-1,'','tusk',{art:'0% 100%',sheet:'fair',from:'The Wild Hunt'}],
+ ['Crescent Antler','Gain 6 block at the start of turn 2.',-1,'','antler',{art:'50% 100%',sheet:'fair',from:'The Wild Hunt'}],
+ ['Eye Feather','The first time a card draws a card each fight, gain 1 energy.',-1,'','eye',{art:'100% 100%',sheet:'fair',from:'The Wild Hunt'}]
 ]
 const R=Object.fromEntries(relics.map((r,i)=>[r[4],i]).filter(([k])=>k))
 const sites={
@@ -1085,7 +1129,7 @@ function miniature(id){
 }
 // Three 3x3 sheets, in the same order as the relics table.
 function relicIcon(n){
-  if(relics[n][5])return `<span aria-hidden="true" class="art sheet3 ${relics[n][5].sheet==='abbey'?'abbey-art':'crypt-relic'}" style="background-position:${relics[n][5].art}"></span>`
+  if(relics[n][5])return `<span aria-hidden="true" class="art sheet3 ${relics[n][5].sheet==='abbey'?'abbey-art':relics[n][5].sheet==='fair'?'fair-art':'crypt-relic'}" style="background-position:${relics[n][5].art}"></span>`
   const sheet=Math.floor(n/9),slot=n%9
   return `<span aria-hidden="true" class="art sheet3 relics${sheet}" style="background-position:${slot%3*50}% ${Math.floor(slot/3)*50}%"></span>`
 }
@@ -1136,6 +1180,7 @@ function generate(){
    if(!tales.length)tales=shuffle(Object.keys(events))
    n.event=tales.pop();seen.push(n.event)
  }
+ attachFair(map)
  // Straight roads guarantee reachability. Add a fork across each lane boundary
  // in one direction only, so two diagonals can never cross.
  for(let r=0;r<map.length-1;r++){
@@ -1149,6 +1194,7 @@ function generate(){
      row[j].next.push(next[j===i?i+1:i])
    }
  }
+ if(act===2)markHunt(map)
  return map
 }
 function available(){return node?node.next:road[0]}
@@ -1164,11 +1210,14 @@ function chart(){
  }).join('')).join('')
  const a=acts[act-1]
  main.innerHTML=bar()+`<section class="atlas"><div class="map act${act}"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${links}</svg>`+
- points.map(n=>`<button class="pin ${n.type} ${open.includes(n)?'open':trail.includes(n)?'done':''}" style="left:${n.x}%;top:${n.y}%" ${open.includes(n)?'':'disabled'} data-action="visit" data-index="${n.c}" title="${placeName(n)}" aria-label="${placeName(n)}, day ${n.r+1}${trail.includes(n)?', visited':''}">${landmark(n.type,n.enemy||n.material)}</button>`).join('')+
+ points.map(n=>{const k=altOf(n),track=n.hunt&&!k&&!huntWon()&&n.r>trail.length
+  const badge=k?fairBadge(k,k==='hunt'?'live':''):track?fairBadge('hunt','track'):''
+  const also=k?' or '+altName(n):track?', the beast’s track on day '+(n.r+1):''
+  return `<button class="pin ${n.type} ${open.includes(n)?'open':trail.includes(n)?'done':''}" style="left:${n.x}%;top:${n.y}%" ${open.includes(n)?'':'disabled'} data-action="visit" data-index="${n.c}" title="${placeName(n)}${k?' or '+altName(n):''}" aria-label="${placeName(n)}${also}, day ${n.r+1}${trail.includes(n)?', visited':''}">${landmark(n.type,n.enemy||n.material)}${badge}</button>`}).join('')+
  `</div><aside><small>Act ${a.numeral} · Day ${trail.length+1} of ${road.length}${asc?' · Ascension '+asc:''}</small><h2>${a.name}</h2><p>Travel upward. Choose a gold-rimmed stop.</p>`+
  `<div class="bossahead">${landmark('boss',bossOf())}<span><small>Waiting at the end of the road</small><b>${beasts[bossOf()][0]}</b><br>${(beasts[bossOf()][4]||{}).hint||''}</span></div>`+
- open.slice().sort((a,b)=>a.x-b.x).map(n=>`<button class="route" data-action="visit" data-index="${n.c}">${landmark(n.type,n.enemy||n.material)}<span><b>${sites[n.type][1]} · ${road[n.r].length===1?'Center':['Left','Center','Right'][n.c]}</b><br>${n.material?placeName(n)+' · '+materials[n.material][2]:n.enemy?placeName(n)+' · '+sites[n.type][2]:sites[n.type][2]}</span></button>`).join('')+
- '<div class="legend">'+Object.keys(sites).filter(type=>points.some(n=>n.type===type)).map(type=>`<span>${landmark(type)}${sites[type][1]}</span>`).join('')+'</div><button class="action" data-action="bestiary">Bestiary</button></aside></section>'
+ open.slice().sort((a,b)=>a.x-b.x).map(n=>`<button class="route" data-action="visit" data-index="${n.c}">${landmark(n.type,n.enemy||n.material)}<span><b>${sites[n.type][1]} · ${road[n.r].length===1?'Center':['Left','Center','Right'][n.c]}</b><br>${n.material?placeName(n)+' · '+materials[n.material][2]:n.enemy?placeName(n)+' · '+sites[n.type][2]:sites[n.type][2]}${altOf(n)?`<br><i>or ${altName(n)}: ${altOf(n)==='hunt'?'its trophy and 30 gold':fairs[altOf(n)].text}</i>`:''}</span></button>`).join('')+
+ '<div class="legend">'+Object.keys(sites).filter(type=>points.some(n=>n.type===type)).map(type=>`<span>${landmark(type)}${sites[type][1]}</span>`).join('')+Object.keys(fairs).filter(k=>points.some(n=>k==='hunt'?n.hunt:n.alt===k)).map(k=>`<span>${fairBadge(k,'key')}${fairs[k].name}</span>`).join('')+'</div><button class="action" data-action="bestiary">Bestiary</button></aside></section>'
  window.scrollTo(0,0)
 }
 function visit(c){
@@ -1176,12 +1225,19 @@ function visit(c){
  if(phase!=='map')return
  const target=available().find(n=>n.c===c)
  if(!target)return
+ if(altOf(target)&&!target.took)return fork(target)
  node=target;trail.push(node)
  save('node')
  enter()
 }
 // Entering a stop is separate from choosing it, so a saved run can re-enter the stop it was on.
 function enter(){
+ if(node.took==='alt'){
+  if(node.alt==='gambler')return gambler()
+  if(node.alt==='tournament')return tournament()
+  if(node.alt==='library')return library()
+  if(node.hunt)return huntStop()
+ }
  if(node.type==='treasure')return treasure('vault')
  if(node.type==='ink')return draft('The travelling scribe','duel')
  if(node.type==='rest')return abbey()
@@ -1256,7 +1312,8 @@ function claim(id){
 }
 // Drafts weight rarity by where the reward comes from. Bosses always offer rares.
 function pool(r){return Object.keys(cards).filter(id=>(cards[id].h===heroIndex||cards[id].s==='bestiary')&&!cards[id].tok&&cards[id].r!=='b'&&(!r||cards[id].r===r))}
-function roll(kind){const x=Math.random();return kind==='boss'?'r':kind==='elite'?(x<.15?'r':x<.6?'u':'c'):(x<.07?'r':x<.4?'u':'c')}
+// 'rare' is a rare-only draft that isn't a boss reward (it never advances the act).
+function roll(kind){const x=Math.random();return kind==='boss'||kind==='rare'?'r':kind==='elite'?(x<.15?'r':x<.6?'u':'c'):(x<.07?'r':x<.4?'u':'c')}
 function offer(kind,n=3){
  const out=[]
  for(let k=0;k<n*6&&out.length<n;k++){
@@ -1420,6 +1477,179 @@ function cleanseOk(){
  main.innerHTML=bar()+abbeyScene('100% 100%')+`<h1>Lifted</h1><p>${cd(id).n} is gone from your deck.</p><button class="action" data-action="onward">Continue</button>`
 }
 
+// The Crown Fair and the Wild Hunt: optional encounters attached to an ordinary stop on newly rolled maps.
+// The stop keeps its type, links and event; choosing the stop shows both and commits one (node.took: 'base' or 'alt').
+// Saved maps without these fields are left alone. Cells: locations.webp for badges, fair-scenes.webp, fair-prizes.webp.
+const fairs={
+ gambler:{name:'The Gambler',badge:'50% 50%',scene:'100% 0',text:'Stake 15 gold on higher or lower, for up to 40.'},
+ tournament:{name:'The Tournament',badge:'100% 0',scene:'0 0',text:'Three duels in a row for a growing purse: up to 75 gold and a rare card.'},
+ library:{name:'The Ruined Library',badge:'0 50%',scene:'0 100%',text:'Take a card from another hero’s book for 4 HP.'},
+ hunt:{name:'The Wild Hunt',badge:'50% 100%',scene:'100% 100%',text:'Hunt a roaming beast for its trophy and 30 gold.'}
+}
+const bouts=['squire','chequer','peacock'],boutPrize=[[25,null,'Blue Ribbon','0 0'],[50,'duel','Chequer Shield','50% 0'],[75,'rare','Peacock Helm','100% 0']]
+const books=[['Red · The Sword','0 50%',['bash','parry','lance']],['Blue · The Star','50% 50%',['ember','veil','frostbolt']],['Green · The Fox','100% 50%',['shiv','dash','aim']]]
+const quarry={hartboar:'tusk',moonstag:'antler',cockatrice:'eye'}
+function attachFair(map){
+ if(act===1){
+  const ev=map[1].find(n=>n.type==='event')
+  if(ev){ev.alt='gambler';const r=shuffle([1,2,3,4,5,6,7,8,9]),k=r.findIndex(x=>x>=3&&x<=7);ev.ranks=[r[k],...r.filter((x,i)=>i!==k)]}
+  const duel=map[4].find(n=>n.type==='battle');if(duel)duel.alt='tournament'
+ }
+ if(act===2){const ev=map[2].find(n=>n.type==='event');if(ev){ev.alt='library';ev.books=books.map(b=>b[2][Math.floor(Math.random()*3)])}}
+}
+// The beast walks one connected stop per day from day 4 to day 6, taking a diagonal when there is one.
+function markHunt(map){
+ const beast=shuffle(Object.keys(quarry))[0],pick=a=>a[Math.floor(Math.random()*a.length)]
+ let at=pick(map[3]);at.hunt=beast
+ for(let r=4;r<=5;r++){const diag=at.next.filter(m=>m.c!==at.c);at=pick(diag.length?diag:at.next);at.hunt=beast}
+}
+// The hunt is open on the beast's stop for the day being chosen, until it is won.
+const huntWon=()=>road.flat().some(n=>n.huntWon)
+// Only stops still ahead offer (and show) an alternative.
+const altOf=n=>n.r<trail.length?null:n.alt||(n.hunt&&!huntWon()&&n.r===trail.length?'hunt':null)
+const altName=n=>{const k=altOf(n);return k==='hunt'?'Hunt the '+beasts[n.hunt][0]:k?fairs[k].name:''}
+const fairBadge=(k,cls='')=>`<span class="fair-badge ${cls}" aria-hidden="true" style="background-position:${fairs[k].badge}"></span>`
+const fairScene=cell=>`<div class="vignette fair" aria-hidden="true" style="background-position:${cell}"></div>`
+const prizeIcon=(cell,cls='')=>`<span class="prize-art ${cls}" aria-hidden="true" style="background-position:${cell}"></span>`
+// Choosing a stop with an alternative shows both before anything is committed.
+let forking=null
+function fork(n){
+ phase='fork';forking=n
+ const k=altOf(n),ord=n.enemy?placeName(n)+' · '+sites[n.type][2]:sites[n.type][2]
+ const altText=k==='hunt'?huntText(n.hunt,n):fairs[k].text
+ main.innerHTML=bar()+fairScene(fairs[k].scene)+`<h2>Two ways at this stop</h2><p>Day ${n.r+1}. Choose one; the other is gone for this run.</p><div class="choices column">`+
+  `<button class="route fork-choice" data-action="forkgo" data-index="0">${landmark(n.type,n.enemy||n.material)}<span><b>${sites[n.type][1]}</b><br>${ord}</span></button>`+
+  `<button class="route fork-choice" data-action="forkgo" data-index="1">${fairBadge(k,'big')}<span><b>${altName(n)}</b><br>${altText}${k==='hunt'?`<br><i>Instead of the ${sites[n.type][1].toLowerCase()}.</i>`:''}</span></button>`+
+  `</div><button class="action" data-action="forkback">Back to the map</button>`
+}
+function forkGo(k){
+ if(phase!=='fork'||!forking)return
+ const n=forking;forking=null
+ n.took=k?'alt':'base';phase='map';visit(n.c)
+}
+// A fighter as this stop would build it (day scaling and ascension), without starting a fight.
+function previewFoe(id,st,n=node){
+ const keep=scaling,u=uidNext
+ scaling={scale:n.r+(acts[act-1].lift||0),bump:[asc>=2?1:0,asc>=7?2:0,asc>=10?3:0][st],tough:[1,asc>=1?1.15:1,asc>=3?1.15:1][st],many:false}
+ const f=makeFoe(id,false);scaling=keep;uidNext=u;return f
+}
+const pattern=f=>f.hits.map(h=>h[1]?h[0]+' '+h[1]:h[0]).join(', ')
+const huntText=(id,n)=>{const t=relics[R[quarry[id]]],f=previewFoe(id,1,n);return `${f.name}, ${f.max} HP: ${pattern(f)}. ${beasts[id][3]} Trophy: ${t[0]} (${t[1]}) and 30 gold.`}
+
+// The Tournament: three fresh fights with current HP, deck, belt and relics; no gold, draft or rest between rounds.
+// node.tourney: rounds won and whether the purse is paid. Each win is saved before the intermission shows.
+function tournament(){
+ phase='tourney'
+ if(!node.tourney){node.tourney={round:0,paid:false};save('node')}
+ const t=node.tourney
+ // A round once started is fought out: a reload restarts that round, never the intermission before it.
+ if(t.fighting&&!t.paid&&t.round<3){stage=0;return fight()}
+ main.innerHTML=bar()+fairScene('0 0')+`<small>The Crown Fair</small><h1>The Tournament</h1><p><i>The herald calls your name. The hare has already drawn his sword.</i></p><p>You have ${hp}/${maxHP} HP. Each round is a fresh fight with no rest between. Leave after a win with that round's purse; a defeat ends the run.</p><div class="bouts">`+
+  bouts.map((id,i)=>{const [g,d,award,cell]=boutPrize[i],state=i<t.round?'won':i===t.round?'next':'later',f=previewFoe(id,0)
+   return `<div class="bout ${state}">${prizeIcon(cell)}<img src="assets/${beasts[id][4].art}.webp" alt=""><div><b>${award} · ${f.name}</b> · ${f.max} HP<br>${pattern(f)}<br><i>Purse if you leave after it: ${purse(g)} gold${d==='duel'?' and a card':d==='rare'?' and a rare card':''}${state==='won'?' · Won':''}</i></div></div>`}).join('')+
+  `</div><div class="choices">`+(t.round<3?`<button class="action" data-action="bout">${t.round?'Fight round '+(t.round+1)+': ':'Enter the lists: '}${beasts[bouts[t.round]][0]}</button>`:'')+
+  (t.round>0&&t.round<3?`<button data-action="purse">Take the purse: ${purse(boutPrize[t.round-1][0])} gold${boutPrize[t.round-1][1]?' and a card':''}</button>`:'')+`</div>`
+}
+function startBout(){
+ if(phase!=='tourney'||node.tourney.paid||node.tourney.round>=3)return
+ node.tourney.fighting=true;save('node')
+ stage=0;fight()
+}
+function boutWon(){
+ const t=node.tourney
+ t.round++;t.fighting=false
+ if(t.round===3)return payPurse()
+ save('node')
+ tournament()
+}
+// The purse is paid once: gold, then the round's draft if it has one.
+function payPurse(){
+ const t=node.tourney
+ if(!t||t.paid||!t.round)return
+ if(phase!=='tourney'&&phase!=='battle')return
+ const [g,d,award]=boutPrize[t.round-1]
+ t.paid=true;t.draft=d;gold+=purse(g);node.done=true;node.reward=purse(g);save('reward')
+ rewards()
+}
+
+// The Gambler: ranks 1 to 9 shuffled once (node.ranks), the first shown. 15 gold on higher or lower pays 24;
+// a second call on the next card risks it for 40. A 1 or a 9 settles at 24. Every step is saved.
+const STAKE=15,PAY1=24,PAY2=40
+function odds(seen){const r=seen[seen.length-1],left=[1,2,3,4,5,6,7,8,9].filter(x=>!seen.includes(x));return {left,hi:left.filter(x=>x>r).length,lo:left.filter(x=>x<r).length}}
+function gambler(){
+ phase='gamble'
+ const g=node.gamble||{step:'offer'},R0=node.ranks
+ const seen=R0.slice(0,g.step==='offer'?1:g.step==='won'?2:g.step==='bust'||g.step==='jackpot'?3:2)
+ const o=odds(seen.slice(0,g.step==='offer'?1:2)),cardRow=seen.map(x=>`<span class="rank">${x}</span>`).join('')
+ let body=''
+ if(g.step==='offer')body=`<p>The card shows <b>${R0[0]}</b>. Left in the deck: ${o.left.join(', ')}. Higher wins on ${o.hi} of ${o.left.length}, lower on ${o.lo} of ${o.left.length}.</p><p>Stake ${STAKE} gold for one call. A right call pays ${PAY1} gold in all; then you may risk it once more for ${PAY2}. You have ${gold} gold.</p>`+
+  `<div class="choices"><button class="action" data-action="call" data-index="1" ${gold<STAKE?'disabled':''}>Higher · ${o.hi} in ${o.left.length}</button><button class="action" data-action="call" data-index="0" ${gold<STAKE?'disabled':''}>Lower · ${o.lo} in ${o.left.length}</button><button data-action="gamblerleave">Take the wayside stop instead</button></div>`+(gold<STAKE?`<p><i>You need ${STAKE-gold} more gold to play.</i></p>`:'')
+ else if(g.step==='won')body=`<p>He turns up a <b>${R0[1]}</b>. You called it: the pot is ${PAY1} gold.</p><p>Left: ${o.left.join(', ')}. Higher wins on ${o.hi} of ${o.left.length}, lower on ${o.lo} of ${o.left.length}. Risk the pot on one more call for ${PAY2} gold in all, or collect.</p>`+
+  `<div class="choices"><button class="action" data-action="collect">Collect ${PAY1} gold</button><button data-action="call" data-index="11">Higher for ${PAY2} · ${o.hi} in ${o.left.length}</button><button data-action="call" data-index="10">Lower for ${PAY2} · ${o.lo} in ${o.left.length}</button></div>`
+ main.innerHTML=bar()+fairScene('100% 0')+`<small>The Crown Fair</small><h1>The Gambler</h1><p><i>The fox turns up a ${['','one','two','three','four','five','six','seven','eight','nine'][R0[0]]}. “Higher or lower?” he asks. “No second guesses.”</i></p><div class="ranks">${cardRow}</div>${body}`
+}
+function call(code){
+ if(phase!=='gamble')return
+ const g=node.gamble||{step:'offer'},R0=node.ranks,second=code>=10,high=code%10===1
+ const [a,b]=second?[R0[1],R0[2]]:[R0[0],R0[1]],right=high?b>a:b<a
+ if(!second){
+  if(g.step!=='offer'||gold<STAKE)return
+  phase='busy';gold-=STAKE;node.gamble={step:right?'won':'lost',stake:STAKE}
+  // A 1 or a 9 leaves nothing to call: it settles at 24.
+  if(right&&(b===1||b===9)){gold+=PAY1;node.gamble.step='settled';return gambleDone(`He turns up a ${b}. Nothing is left to call, so he pays you ${PAY1} gold.`)}
+  if(!right)return gambleDone(`He turns up a ${b}. The fox sweeps your ${STAKE} gold into his hat.`)
+  save('node');return gambler()
+ }
+ if(g.step!=='won')return
+ phase='busy';node.gamble.step=right?'jackpot':'bust'
+ if(right){gold+=PAY2;return gambleDone(`He turns up a ${b}. The fox pays ${PAY2} gold and shuffles, scowling.`)}
+ gambleDone(`He turns up a ${b}. The pot is gone.`)
+}
+function collect(){if(phase!=='gamble'||(node.gamble||{}).step!=='won')return;phase='busy';node.gamble.step='collected';gold+=PAY1;gambleDone(`You pocket ${PAY1} gold.`)}
+function gambleDone(text){
+ node.done=true;save('map')
+ phase='event-done'
+ main.innerHTML=bar()+fairScene('100% 0')+`<h1>The Gambler</h1><div class="ranks">${node.ranks.slice(0,node.gamble.step==='jackpot'||node.gamble.step==='bust'?3:2).map(x=>`<span class="rank">${x}</span>`).join('')}</div><p>${text} You have ${gold} gold.</p><button class="action" data-action="onward">Continue</button>`
+}
+// Before staking, the ordinary wayside stop is still there. After it, it isn't.
+function gamblerLeave(){if(phase!=='gamble'||node.gamble)return;node.took='base';save('node');enter()}
+
+// The Ruined Library: one card per book, rolled once (node.books), for 4 HP. Cards keep their hero and school.
+const PAGE=4
+function library(){
+ phase='library'
+ main.innerHTML=bar()+fairScene('0 100%')+`<small>The Crown Fair</small><h1>The Ruined Library</h1><p><i>Someone has torn out every page but the one you need.</i></p><p>Take one card for ${PAGE} HP. You have ${hp} HP.${hp<=PAGE?` <i>You need more than ${PAGE} HP.</i>`:''}</p><div class="books">`+
+  node.books.map((id,i)=>`<div class="book">${prizeIcon(books[i][1],'big')}<small>${books[i][0]}</small>${card(id,i,'read')}<button class="action" data-action="page" data-index="${i}" ${hp<=PAGE?'disabled':''}>Take ${cards[id].n}</button></div>`).join('')+
+  `</div><button data-action="libraryleave">Take the wayside stop instead</button>`
+}
+function pageAsk(i){
+ if(phase!=='library'||hp<=PAGE||!node.books[i])return
+ phase='page';picking={book:i}
+ const id=node.books[i]
+ main.innerHTML=bar()+fairScene('0 100%')+`<h2>Take ${cards[id].n}?</h2><p>It joins your deck for the run, keeping its ${heroes[cards[id].h][0]} tag. It costs ${PAGE} HP, leaving you ${hp-PAGE}.</p><div class="hand">${card(id,0,'read')}</div><div class="choices"><button class="action" data-action="pageok">Pay ${PAGE} HP</button><button data-action="pageback">Back</button></div>`
+}
+function pageOk(){
+ if(phase!=='page'||hp<=PAGE)return
+ phase='busy'
+ const id=node.books[picking.book]
+ hp-=PAGE;deck.push(id);node.got=id;node.done=true;save('map')
+ phase='event-done'
+ main.innerHTML=bar()+fairScene('0 100%')+`<h1>${cards[id].n}</h1><p>You tear out the page and keep it. You have ${hp}/${maxHP} HP.</p><div class="hand">${card(id,0,'read')}</div><button class="action" data-action="onward">Continue</button>`
+}
+function libraryLeave(){if(phase!=='library')return;node.took='base';save('node');enter()}
+
+// The Wild Hunt: an elite fight scaled to its day. Victory: the beast's trophy and 30 gold, nothing else.
+function huntStop(){
+ stage=1;fight()
+ show(`${fairScene('100% 100%')}<h2>${beasts[node.hunt][0]}</h2><p>${beasts[node.hunt][3]}</p><p>Trophy: ${relics[R[quarry[node.hunt]]][0]}. ${relics[R[quarry[node.hunt]]][1]}</p><button class="action" data-action="close">Begin</button>`)
+}
+function huntDone(){
+ const t=R[quarry[node.hunt]],g=purse(30)
+ gainRelic(t);gold+=g;node.huntWon=true;node.done=true;save('map')
+ phase='event-done'
+ main.innerHTML=bar()+fairScene('100% 100%')+`<small>The Wild Hunt · +${g} gold</small><h1>${relics[t][0]}</h1><p>The ${beasts[node.hunt][0]} is yours. Its trail ends here.</p>${relicTile(t)}<button class="action" data-action="onward">Continue</button>`
+}
+
 // Merchant
 const price=n=>Math.round(n*(asc>=8?1.2:1)*(.9+Math.random()*.2))
 function stock(){
@@ -1523,6 +1753,7 @@ function archive(){
   '<h2>Margin notes</h2><p>A Printing House writes one note on one copy of a card. The note works on that copy’s first play in each fight.</p>'+Object.keys(notes).map(k=>`<div class="relic">${noteIcon(k,'big')}<div><b>${notes[k][0]}</b><br>${notes[k][2]}</div></div>`).join('')+
   '<h2>Potions</h2><p>The Alchemist gives one free and sells one more for 30 gold. Your belt holds two. In a fight, use one each turn for no energy.</p>'+Object.keys(bottles).map(k=>`<div class="relic">${bottleIcon(k,'big')}<div><b>${bottles[k][0]}</b><br>${bottles[k][3]}</div></div>`).join('')+
   '<h2>Cursed Abbey bargains</h2><p>Each relic comes with a curse. Curses can’t be played; an abbey, the merchant or the Cursed Abbey can remove them.</p>'+bargains.map(k=>relicTile(R[k],'<br><i>Comes with '+cards[curseOf(k)].n+': '+cards[curseOf(k)].t+'</i>')).join('')+
+  '<h2>Wild Hunt trophies</h2><p>Each beast of the Wild Hunt gives its own trophy and 30 gold.</p>'+Object.keys(quarry).map(k=>relicTile(R[quarry[k]],'<br><i>From the '+beasts[k][0]+'</i>')).join('')+
   heroes.map(([name,,,,,,,ways],h)=>'<h2>'+name+'</h2>'+ways.map(([key,title,about])=>'<h3>'+title+'</h3><p>'+about+'</p>'+list(Object.keys(cards).filter(id=>cards[id].h===h&&cards[id].s===key))+relics.map((r,i)=>r[2]===h&&r[3]===key?relicTile(i):'').join('')).join('')).join('')+
   '<h2>Keywords</h2>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'.</b> '+v+'</p>').join('')+
   '<h2>Relics for every hero</h2>'+relics.map((r,i)=>r[2]<0?relicTile(i):'').join('')+
@@ -1580,6 +1811,8 @@ const actions = new Map(Object.entries({
   pick: picked, target: aimAt, end: endTurn, arts: openArts, useart: useArt, deck: inspect, buyrelic: buyRelic, erasebuy: eraseBuy,
   pickskip: () => { if (phase==='pick') { phase='busy'; picking.back() } },
   leave: () => ['shop','press','alchemist','cursed'].includes(phase) && chart(),
+  forkgo: forkGo, forkback: () => phase==='fork' && chart(), bout: startBout, purse: () => phase==='tourney' && payPurse(),
+  call, collect, gamblerleave: gamblerLeave, page: pageAsk, pageok: pageOk, pageback: () => phase==='page' && library(), libraryleave: libraryLeave,
   sip: inspectBottle, drink, bottle: inspectStock, stock: takeStock, stockback: () => phase==='alchemypick' && alchemist(),
   bargain, bargainok: bargainOk, cursedback: () => phase==='bargain' && cursedAbbey(), cleanse, cleanseok: cleanseOk, cleanseback: () => phase==='cleanse' && cleanse(),
   pressjob: pressJob, pressnote: pressNote, pressok: pressOk, pressback: pressBack,

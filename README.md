@@ -12,6 +12,7 @@ Choose a gold-rimmed stop at the bottom and travel upward. In Acts I and II each
 - Wayside stops hold short stories with choices. Each one appears at most once per run.
 - A Printing House prints a copy of a card or writes a margin note on one.
 - The Alchemist gives a free potion and sells one more. The Cursed Abbey trades a relic for a curse, or lifts a curse.
+- Some stops carry a second choice with a small badge: the Gambler, the Tournament, the Ruined Library and, in Act II, a roaming beast to hunt.
 - At a vault, choose a run-long relic. Open Relics during combat to review your bonuses.
 - Play cards using energy. Block expires each turn. Burn triggers before the enemy attacks and then decays by one. The Holy Grail leaves the deck for the rest of the fight after use.
 
@@ -210,6 +211,61 @@ Taking a bargain at every Cursed Abbey and never removing the curse cost 7 to 10
 
 Replacing four battles with these stops also makes runs easier. With the same simulated player, ignoring both new stops wins about 35% of runs, against 27% measured before this change, most likely because those early fights cost more HP than their gold and card were worth.
 
+## The Crown Fair and the Wild Hunt
+
+Newly rolled maps attach four optional encounters to ordinary stops after the lanes shuffle. The stop keeps its type, opponent, story and links. A small badge sits beside its pin, and the pin's label and the route list name both choices. Choosing the stop opens a preview of both. Nothing is committed until you pick one, and Back returns to the map. The choice is saved on the stop, and the other option is gone. There are no extra days. Maps saved before this change keep their stops exactly as they were.
+
+| Where | Ordinary stop | Alternative |
+| --- | --- | --- |
+| Act I, day 2 | Wayside stop | The Gambler |
+| Act I, day 5 | Duel | The Tournament |
+| Act II, day 3 | Wayside stop | The Ruined Library |
+| Act II, days 4 to 6 | Whatever stop the beast is on | The Wild Hunt |
+
+### The Tournament
+
+Three duels in a row against the Hare Squire, the Chequer Knight and the Peacock Champion. Each round is a fresh fight with your current HP, deck, belt and relics, so combat-only things such as Resolve, Combo and potion use start over. Each fighter gets the normal duel scaling for day 5 and your ascension, once. There's no rest, draft or gold between rounds; Abbey Honey still heals once per round.
+
+The lists show all three fighters with their real HP and pattern, the purse for leaving after each round, and your HP. After the first or second win you can take that round's purse or fight the next. A defeat ends the run.
+
+| Round | Fighter | Base HP | Pattern | Purse for leaving after it |
+| --- | --- | --- | --- | --- |
+| Blue Ribbon | Hare Squire | 22 | Feint, Jab 8, Lunge 11 | 25 gold |
+| Chequer Shield | Chequer Knight | 32 | Mace 10, Brace (6 armor), Slam 15 | 50 gold and a card draft |
+| Peacock Helm | Peacock Champion | 44 | Cut 9, Salute, Flourish 19 | 75 gold and a rare draft |
+
+The purse is paid once, and the rare draft doesn't advance the act. Each win is saved before the intermission opens, so a reload can't repeat healing or a purse. A round that has started is fought out: a reload restarts that round, never the intermission before it. A potion used in a finished round stays used. Ascension's smaller fight purses apply to the Tournament purse.
+
+### The Gambler
+
+The fox shuffles the ranks 1 to 9 once per stop and shows the first, always 3 to 7. The screen lists the cards left and the exact odds: at 4, higher wins on 5 of 8 and lower on 3. A call costs 15 gold, and a wrong one loses it. A right call reveals the next card and its odds. You can collect 24 gold in all, or risk it on one more call for 40. If the second card is a 1 or a 9, nothing is left to call and it settles at 24. Below 15 gold you can't play. Until you stake, you can still take the ordinary wayside story instead; after staking you can't. The order, the stake and the result are saved at each step. Played well, the game returns about 2.7 gold per visit on average.
+
+### The Ruined Library
+
+Three open books each show one full card, rolled once per stop: Red (Shield Bash, Riposte or Sun Lance), Blue (Kindle, Star Veil or Frost Bolt) and Green (Stiletto, Sidestep or Deadly Aim). Take one for 4 HP, after a confirmation, or take the ordinary wayside story. You need more than 4 HP. The card keeps its hero, school and strategy and behaves as usual: it can be illuminated (including both editions for starting cards), printed and annotated, and it shows in the deck list. It grants no other hero's trait, so a Knight's Kindle burns but doesn't weave.
+
+### The Wild Hunt
+
+Each Act II map rolls one beast and walks it from a day-4 stop along existing roads to day 6, taking a diagonal when one exists. The whole trail shows from the start: the beast's current stop has a bright badge, and the days ahead show dimmed tracks. It moves on one day each time you finish a day, so reloads and fights never move it. Choosing another stop, or the ordinary side of the beast's stop, lets it move on. After day 6 it is gone. Winning the hunt clears its later tracks.
+
+The preview shows the beast with its real HP and pattern, its trophy and the stop you'd give up. The hunt is an elite fight scaled to its day. Victory gives the beast's trophy and 30 gold (less at Ascension 6, like other fight gold), instead of the stop and of any elite reward. The trophies are added after every existing relic and never appear in vaults, rewards or the merchant.
+
+| Beast | Base HP | Pattern | Trophy |
+| --- | --- | --- | --- |
+| Hartboar | 68 | Root, Charge 24, Gore 12. Dealing 15 HP damage (after armor) while it roots halves the next Charge. The notes show the progress. | Gilt Tusk: your first attack card each fight gains Pierce for that play. |
+| Moon Stag | 62 | Moonrise (10 armor that lasts through Hoof), Hoof 13, Moonfall 12 plus the armor left, which it then spends. The preview follows the armor. | Crescent Antler: gain 6 block at the start of turn 2. |
+| Cockatrice | 58 | Glare 6, Talons 12, Crow 18. On a Glare turn, the first card you play that draws a card drops the Glare to 0. The notes show the condition. | Eye Feather: the first time a card draws a card each fight, gain 1 energy. |
+
+A card's own draws count for the Cockatrice and the Eye Feather, and so do draws from its margin note. Turn draws, potions and hero abilities don't. Frost and block apply once, after these changes.
+
+### Fair and hunt balance
+
+The brief's numbers are kept as base values. At those numbers with no day scaling, the fights were far too easy: three Tournament rounds cost less HP than one ordinary day-5 duel, and the beasts cost a third of a Crown Road elite. So all six fighters now get the normal scaling for their day, as the brief's "normal difficulty modifiers" asks.
+
+In single encounters (120 per hero), the simulated player fought the Tournament until it finished or fell below half HP. It lost 15, 10 and 3 HP (Knight, Wizard, Thief), against 9, 10 and 4 for the ordinary day-5 duel, and came away with about 60 gold and its drafts instead of 15 gold and a card. It never died there. The hunt beasts cost 10 to 14, 6 to 8 and 3 to 4 HP, against 18, 17 and 11 for a Crown Road elite on the same days. The Gambler, played well, returns about 2.7 gold per visit; the exact figure comes from going through every possible order.
+
+Over 300 full runs per hero, a simulated player that ignores every alternative wins 37% of runs on average. One that takes every alternative without judgment wins about 33%. Most of that gap opens in Act I: the always-alternatives player reaches Act II about 6 points less often, after the Tournament's extra fights before the Act I boss and the wayside stories it skips for the Gambler. These encounters are meant to be situational, taken when the HP, gold or deck makes them worth it.
+
 ## Ascension
 
 Win a run to open the next ascension level for that hero, up to 10. Each level adds one rule on top of every level below it: tougher elites and bosses, harder-hitting duel foes, smaller heals, less gold, higher prices and no rest between acts. Pick the level under the hero on the hero screen.
@@ -224,7 +280,7 @@ The card and relic illustrations use row-major CSS sprite sheets. The original c
 
 ## Card art
 
-Use one legible action per miniature. Keep the flat profile, sparse brown pen lines and muted pigment of the manuscript drawings. Reserve lettering, energy costs and effects for HTML. Check grips, limbs, figure silhouettes and sheet edges at phone size before committing a new card. Run `python build.py` from this directory to export the standalone game one directory up. It also embeds the expansion images the game uses: the Guard Post, Crypt, Court and boss fighters, combat.webp, crypt-court.webp, three-challengers.webp, hero-arts.webp (the ability tiles, one row per hero), manuscript.webp (the hero emblems in its top row), the Act III fighters with scriptorium-map.webp, scriptorium-scenes.webp and scriptorium-icons.webp, and the Printing House sheets press-cards.webp, press-notes.webp, press-scenes.webp and locations.webp, and abbey-items.webp, abbey-scenes.webp and chronicle.webp for potions, curses and the two new stops.
+Use one legible action per miniature. Keep the flat profile, sparse brown pen lines and muted pigment of the manuscript drawings. Reserve lettering, energy costs and effects for HTML. Check grips, limbs, figure silhouettes and sheet edges at phone size before committing a new card. Run `python build.py` from this directory to export the standalone game one directory up. It also embeds the expansion images the game uses: the Guard Post, Crypt, Court and boss fighters, combat.webp, crypt-court.webp, three-challengers.webp, hero-arts.webp (the ability tiles, one row per hero), manuscript.webp (the hero emblems in its top row), the Act III fighters with scriptorium-map.webp, scriptorium-scenes.webp and scriptorium-icons.webp, and the Printing House sheets press-cards.webp, press-notes.webp, press-scenes.webp and locations.webp, abbey-items.webp, abbey-scenes.webp and chronicle.webp for potions, curses and the two new stops, and fair-scenes.webp, fair-prizes.webp and the six fair and hunt fighters.
 
 The 36 strategy cards use six sheets, assets/strategies1.webp to strategies6.webp, each 1536 × 1024 with a 3 × 2 grid read left to right, the same layout as marginalia.webp. The `plates` array in game.js lists which card sits in each cell. Replace a sheet with a new painting in the same layout to restyle its six cards without touching the code.
 
