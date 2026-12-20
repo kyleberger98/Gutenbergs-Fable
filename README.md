@@ -2,9 +2,9 @@
 
 Open index.html in a browser. No server, account, or installation required. Choose Begin a tale on the title screen to select a hero. The run saves in the browser after every stop, so Continue the tale on the title screen picks it up again. A fight in progress restarts from its first turn.
 
-A run crosses two acts of eight days each. Act I, the King’s Road, ends with one of three bosses: Redwing, Queen of the Eyrie, the Black Knight or the Court Jester. Act II, the Crown Road, has older, meaner versions of the same beasts and ends with the Crown Eater or the False Saint. Each act rolls its boss once when its map is drawn, and the map shows the boss's emblem, name and a tactical hint from day one. Between acts you recover half your missing HP.
+A run crosses three acts. Act I, the King’s Road, ends with one of three bosses: Redwing, Queen of the Eyrie, the Black Knight or the Court Jester. Act II, the Crown Road, has older, meaner versions of the same beasts and ends with the Crown Eater or the False Saint. Act III, the Last Scriptorium, is a six-day finale that ends with the Author. Each act rolls its boss once when its map is drawn, and the map shows the boss's emblem, name and a tactical hint from day one. Between acts you recover half your missing HP. Only defeating the Author wins the run and opens the next ascension level.
 
-Choose a gold-rimmed stop at the bottom and travel upward. Each row has three lanes until the boss. Straight roads preserve access to each lane, and random diagonal forks let you change course. Sites shuffle within each row. Day four always grants a relic.
+Choose a gold-rimmed stop at the bottom and travel upward. In Acts I and II each row has three lanes until the boss. Straight roads preserve access to each lane, and random diagonal forks let you change course. Sites shuffle within each row. Day four always grants a relic.
 
 - Duels pay gold and a card draft. Elites also guard relics. Bosses pay a relic and a draft of rare cards.
 - Scribes offer a free draft. Abbey monks heal 14 HP, erase a card, or illuminate one.
@@ -38,13 +38,13 @@ A Gutter Rat (10 HP, bite 4) guards the Rat King (64 HP), who cycles Call the Co
 
 ### Bosses
 
-Each act picks one boss at random, with equal odds, and stores it on the map's final stop, so saves and reloads keep it. Runs saved before this change keep Redwing and the Crown Eater. The bestiary lists all five.
+Each act picks one boss at random, with equal odds, and stores it on the map's final stop, so saves and reloads keep it. Runs saved before this change keep Redwing and the Crown Eater. The bestiary lists all five, and the Act III fighters under their own act.
 
 - **The Black Knight** (Act I, 90 HP) alternates Raven Guard and Open Steel. Each guard turn starts with 10 armor and a bash for 6. Breaking all of that armor during the guard turn drops his next Open Steel from 22 to 12, and the preview under him changes at once. Armor that is still standing expires before Open Steel. Pierce and burn go around the armor, so they never break it. Damage that empties it does, including Cutpurse and Thousand Cuts.
 - **The Court Jester** (Act I, 82 HP) cycles Toss 8, Fool’s Wager 6 and Encore 15. On the wager turn his intent shows 15 (6 plus a 9 bonus), and a Last Laugh card is dealt after your normal draw. The draw leaves room for it. Last Laugh costs 1, deals 6 to the Jester and cancels the bonus, so the intent drops to 6. It stays in your hand through Calculated Gamble and Tumble, never triggers Cutpurse or Smoke Pouch, and isn't doubled by Echo or the Mirror of Echoes; those stay ready for your next card. It vanishes when played, at the end of the turn or on victory, and never reaches your deck, the merchant or a reward.
 - **The False Saint** (Act II, 118 HP) cycles Procession 15, Poisoned Grace 11 and Judgment 24. On the cup turn, each HP you actually restore during the fight adds 2 to her Poisoned Grace, up to +10. Healing at full HP adds nothing. The Thornheart cue shows the total, the attack can be blocked, and the penalty resets after she strikes. Healing after a victory, at abbeys, merchants or events, and between acts never counts.
 
-Each boss shows its combat cue from three-challengers.webp beside the intent, with a short name and the number for screen readers. Act rewards, recovery between acts, the ending and ascension unlocks work the same for every boss.
+Each boss shows its combat cue from three-challengers.webp beside the intent, with a short name and the number for screen readers. Act rewards and recovery between acts work the same for every Act I and Act II boss.
 
 ### Encounter relics
 
@@ -58,6 +58,36 @@ Each elite adds its own relic to the usual elite relic choices while you don't o
 The numbers in assets/expansion/crypt-court.md were a proposal for playtesting. In simulated fights both elites cost much less HP than the other elites in their act, so they were raised: Bone Cantor 32 to 36 HP with Chant 7 and Toll 10 (from 5 and 9); Risen Levy 18 to 20 HP with a thrust of 8 (from 7); Rat King 55 to 64 HP with Sceptre 13, Bite 9 and Swipe 7 (from 10, 7 and 6). Rats and the 9 HP raise are unchanged. The half-rate damage growth for group fights also makes the Guard Post a little gentler late in Act I.
 
 The False Saint's proposed Procession 13, Poisoned Grace 10 and Judgment 21 made her clearly easier than the Crown Eater in simulation, so she hits for 15, 11 and 24. The Black Knight and Court Jester keep the brief's numbers. The simulated player never plans guard breaks, so the Knight is a little harder for it than Redwing, and should be easier for a person.
+
+## Act III: The Last Scriptorium
+
+After either Act II boss and its rewards, the door at the end of the Crown Road opens onto a staircase. The deck, relics, gold, ascension level and hero carry over.
+
+| Day | Stops |
+| --- | --- |
+| 1 | Two different Crown Road duels and a merchant |
+| 2 | Abbey, vault or a Crown Road elite |
+| 3 | The Mad Illuminator, on every road |
+| 4 | One of three materials for the final battle |
+| 5 | Abbey, merchant or scribe |
+| 6 | The Author |
+
+All three lanes merge at the Illuminator and split again into the three materials. The Act III duels and elite fight at the strength the Crown Road ends with. The Illuminator and the Author keep their listed numbers on any day, like the other bosses, and ascension still applies to them.
+
+- **The Mad Illuminator** (105 HP) starts alone and repeats Paint an Imp, Vermilion Stroke 17 and Spatter 11. Each painting adds an Ink Imp (14 HP, bite 6) that acts from the next round. He paints at most three in a fight, with no more than two alive at once. When he can't paint at the start of your turn he shows Spatter instead and keeps it for that turn. The imps dissolve when he falls, and that doesn't count as killing them, so the Passing Bell rings only once. The fight gives one elite reward.
+- **Materials.** Day 4 has a stop for each material, and the route list shows all three effects before you choose. The choice is saved on the stop you visit and only applies in the Author's fight, where the hero line shows its state. Gold Leaf gives 12 block on the first turn, after the usual turn setup. Scarlet Ink starts the Author with 6 burn, on top of the Pilgrim's Lamp. Binder's Shears cancel the first Redaction, so no card is marked, but its 8 damage still lands.
+- **The Author** (165 HP) repeats Redaction 8, Quill Strike 17 and Full Stop 24. On a Redaction turn the leftmost card in your hand is marked after the draw, with "Play this now or lose it for one turn." The mark follows that one copy as other cards leave the hand. Playing it saves it. Discarding it with Tumble or Calculated Gamble fires its discard effects as usual and leaves nothing to seal. If it's still in your hand at End Turn it is set aside before the discard, so Sly doesn't fire, and it is sealed only if the Author survives to act. A sealed card shows crossed out beside the hand for your next turn and returns to the discard pile before the draw after his following turn. Your hand size doesn't change, illuminated cards come back as themselves, a sealed Thrown Knife simply expires, and your deck is never edited. Leaving the fight clears any sealed card.
+- Each set piece opens with its scene from scriptorium-scenes.webp over the fight. Begin, Close or Escape skips it. The door scene opens the chapter, and the escaping hare closes a won run: "The hare takes the quill. For once, the last line is yours."
+
+Runs saved before Act III existed keep their map, and winning their Act II boss now leads to Act III. Ascension unlocks are unchanged.
+
+### Act III balance
+
+The numbers in assets/expansion/scriptorium.md were a proposal for playtesting. In single fights against the simulated player (120 per hero, with 10 to 14 extra cards in the deck), the Mad Illuminator at 80 HP cost 5 to 9 HP, far less than a late Crown Road elite (14 to 25 HP), and the Author at 150 HP played like an Act II boss.
+
+The shipped values: the Illuminator has 105 HP, Vermilion Stroke 17 and Spatter 11, and his imps have 14 HP and bite for 6. The Author has 165 HP, Quill Strike 17 and Full Stop 24, and Redaction stays at 8. With these, the Illuminator costs a little less HP than a late Crown Road elite, since every road has to fight him, and the simulated player beats the Author a few points less often than the Act II bosses.
+
+Over 300 full runs per hero at ascension 0, the simulated player reaches Act III in 49% of Knight runs, 47% of Wizard runs and 56% of Thief runs, and wins 32%, 32% and 35%. About two thirds of the runs that reach Act III finish it, close to the share of runs that get through Act II. Each material saves a few HP against the Author. The simulated player doesn't plan around Redaction, so the warning and Binder's Shears should help a person more than they help it.
 
 ## Hero strategies
 
@@ -104,7 +134,7 @@ The card and relic illustrations use row-major CSS sprite sheets. The original c
 
 ## Card art
 
-Use one legible action per miniature. Keep the flat profile, sparse brown pen lines and muted pigment of the manuscript drawings. Reserve lettering, energy costs and effects for HTML. Check grips, limbs, figure silhouettes and sheet edges at phone size before committing a new card. Run `python build.py` from this directory to export the standalone game one directory up. It also embeds the expansion images the game uses: the Guard Post, Crypt, Court and boss fighters, combat.webp, crypt-court.webp, three-challengers.webp, hero-arts.webp (the ability tiles, one row per hero) and manuscript.webp (the hero emblems in its top row).
+Use one legible action per miniature. Keep the flat profile, sparse brown pen lines and muted pigment of the manuscript drawings. Reserve lettering, energy costs and effects for HTML. Check grips, limbs, figure silhouettes and sheet edges at phone size before committing a new card. Run `python build.py` from this directory to export the standalone game one directory up. It also embeds the expansion images the game uses: the Guard Post, Crypt, Court and boss fighters, combat.webp, crypt-court.webp, three-challengers.webp, hero-arts.webp (the ability tiles, one row per hero), manuscript.webp (the hero emblems in its top row), and the Act III fighters with scriptorium-map.webp, scriptorium-scenes.webp and scriptorium-icons.webp.
 
 The 36 strategy cards use six sheets, assets/strategies1.webp to strategies6.webp, each 1536 × 1024 with a 3 × 2 grid read left to right, the same layout as marginalia.webp. The `plates` array in game.js lists which card sits in each cell. Replace a sheet with a new painting in the same layout to restyle its six cards without touching the code.
 
