@@ -247,12 +247,16 @@ function bestiary(){
 // ex: leaves the deck for the fight. sly: runs when discarded unplayed. tok: made during a fight.
 const K=(n,c,k,h,s,r,t,fx,o={})=>({n,c,k,h,s,r,t,fx,...o})
 const U=(t,fx,o={})=>({t,fx,...o})
+// An alternate edition (Printing House brief): its own name, cost, rules and picture; type, school, owner and strategy stay.
+// The brief proposed Needlepoint 8, Watch Goose 5, Battering Ram 4 and 3, Moving Keep 10, Salamander 9, Moon Almanac 5
+// and Fox Trot 4; these are the playtested values (see README). Bullseye keeps the brief's numbers.
+const A=(n,c,t,fx,art,o={})=>({n,c,t,fx,art,...o})
 const cards={
-  cut:K('Strike',1,'atk',-1,'','b','Deal 7 damage.',()=>hit(7),{mv:'slash',up:U('Deal 10 damage.',()=>hit(10))}),
-  guard:K('Guard',1,'skill',-1,'','b','Gain 6 block.',()=>gain(6),{mv:'shield',up:U('Gain 9 block.',()=>gain(9))}),
+  cut:K('Strike',1,'atk',-1,'','b','Deal 7 damage.',()=>hit(7),{mv:'slash',up:U('Deal 10 damage.',()=>hit(10)),alt:A('Needlepoint',1,'Deal 9 damage.',()=>hit(9),'0% 0%',{pierce:1,mv:'thrust'})}),
+  guard:K('Guard',1,'skill',-1,'','b','Gain 6 block.',()=>gain(6),{mv:'shield',up:U('Gain 9 block.',()=>gain(9)),alt:A('Watch Goose',1,'Gain 6 block. Draw 1 card.',()=>{gain(6);drawN(1)},'50% 0%')}),
   // Knight
-  bash:K('Shield Bash',1,'atk',0,'bulwark','c','Deal 5 damage. Gain 4 block.',()=>{hit(5);gain(4)},{mv:'bash',up:U('Deal 7 damage. Gain 6 block.',()=>{hit(7);gain(6)})}),
-  wall:K('Rampart',2,'skill',0,'bulwark','c','Gain 16 block.',()=>gain(16),{mv:'wall',up:U('Gain 21 block.',()=>gain(21))}),
+  bash:K('Shield Bash',1,'atk',0,'bulwark','c','Deal 5 damage. Gain 4 block.',()=>{hit(5);gain(4)},{mv:'bash',up:U('Deal 7 damage. Gain 6 block.',()=>{hit(7);gain(6)}),alt:A('Battering Ram',1,'Deal 6 damage to every enemy. Gain 5 block.',()=>{hit(6);gain(5)},'0% 50%',{cleave:1,mv:'charge'})}),
+  wall:K('Rampart',2,'skill',0,'bulwark','c','Gain 16 block.',()=>gain(16),{mv:'wall',up:U('Gain 21 block.',()=>gain(21)),alt:A('Moving Keep',1,'Gain 12 block.',()=>gain(12),'50% 50%')}),
   oath:K('Royal Oath',0,'skill',0,'bulwark','c','Gain 6 block.',()=>gain(6),{mv:'oath',up:U('Gain 9 block.',()=>gain(9))}),
   slam:K('Shield Slam',1,'atk',0,'bulwark','u','Deal damage equal to your block.',()=>hit(block),{mv:'bash',up:{c:0}}),
   hold:K('Hold the Line',1,'skill',0,'bulwark','u','Double your block.',()=>gain(block),{mv:'wall',up:{c:0}}),
@@ -269,13 +273,13 @@ const cards={
   bloodvow:K('Blood Vow',1,'power',0,'martyr','u','Power. Whenever you lose HP, gain 1 Valor.',()=>P.bloodvow++,{up:{c:0}}),
   cup:K('Holy Grail',1,'skill',0,'martyr','u','Heal 5 HP. Gain 4 block. Once per fight.',()=>{heal(5);gain(4)},{ex:1,mv:'heal',up:U('Heal 8 HP. Gain 6 block. Once per fight.',()=>{heal(8);gain(6)})}),
   // Wizard
-  ember:K('Kindle',1,'atk',1,'fire','c','Deal 5 damage. Apply 5 burn.',()=>{hit(5);addBurn(5)},{mv:'fire',up:U('Deal 7 damage. Apply 7 burn.',()=>{hit(7);addBurn(7)})}),
+  ember:K('Kindle',1,'atk',1,'fire','c','Deal 5 damage. Apply 5 burn.',()=>{hit(5);addBurn(5)},{mv:'fire',up:U('Deal 7 damage. Apply 7 burn.',()=>{hit(7);addBurn(7)}),alt:A('Salamander',1,'Apply 12 burn.',()=>addBurn(12),'100% 50%',{mv:'burn'})}),
   rune:K('Fire Sigil',1,'atk',1,'fire','c','Deal 2 damage. Apply 9 burn.',()=>{hit(2);addBurn(9)},{mv:'brand',up:U('Deal 3 damage. Apply 12 burn.',()=>{hit(3);addBurn(12)})}),
   bolt:K('Comet',2,'atk',1,'fire','u','Deal 13 damage. Apply 6 burn.',()=>{hit(13);addBurn(6)},{mv:'comet',up:U('Deal 16 damage. Apply 8 burn.',()=>{hit(16);addBurn(8)})}),
   fan:K('Fan the Flames',0,'skill',1,'fire','u','Double the enemy’s burn. Once per fight.',()=>addBurn(T.burn),{ex:1,mv:'burn',up:U('Triple the enemy’s burn. Once per fight.',()=>addBurn(T.burn*2))}),
   pyre:K('Pyre',1,'atk',1,'fire','u','Deal damage equal to twice the enemy’s burn.',()=>hit(2*T.burn),{mv:'fire',up:U('Deal damage equal to three times the enemy’s burn.',()=>hit(3*T.burn))}),
   everburn:K('Everburn',1,'power',1,'fire','r','Power. Burn no longer fades.',()=>P.everburn=1,{mv:'burn',up:{c:0}}),
-  veil:K('Star Veil',1,'skill',1,'arcane','c','Gain 8 block. Draw 1 card.',()=>{gain(8);drawN(1)},{mv:'moon',up:U('Gain 11 block. Draw 1 card.',()=>{gain(11);drawN(1)})}),
+  veil:K('Star Veil',1,'skill',1,'arcane','c','Gain 8 block. Draw 1 card.',()=>{gain(8);drawN(1)},{mv:'moon',up:U('Gain 11 block. Draw 1 card.',()=>{gain(11);drawN(1)}),alt:A('Moon Almanac',1,'Gain 8 block. Draw 2 cards.',()=>{gain(8);drawN(2)},'0% 100%')}),
   storm:K('Thunderbolt',2,'atk',1,'arcane','c','Deal 14 damage. Draw 2 cards.',()=>{hit(14);drawN(2)},{mv:'lightning',up:U('Deal 18 damage. Draw 2 cards.',()=>{hit(18);drawN(2)})}),
   surge:K('Mana Surge',0,'skill',1,'arcane','c','Gain 2 energy. Draw 1 card. Once per fight.',()=>{energy+=2;drawN(1)},{ex:1,mv:'oath',up:U('Gain 3 energy. Draw 1 card. Once per fight.',()=>{energy+=3;drawN(1)})}),
   font:K('Mana Font',1,'power',1,'arcane','r','Power. Gain 1 extra energy each turn.',()=>P.font++,{mv:'moon',up:{c:0}}),
@@ -288,13 +292,13 @@ const cards={
   shatter:K('Shatter',2,'atk',1,'frost','r','Deal 5 damage for each frost, then remove all frost.',()=>{const e=T;hit(5*e.frost);e.frost=0},{mv:'lightning',up:U('Deal 7 damage for each frost, then remove all frost.',()=>{const e=T;hit(7*e.frost);e.frost=0})}),
   permafrost:K('Permafrost',1,'power',1,'frost','r','Power. Apply 3 frost to each enemy at the start of each turn.',()=>P.permafrost+=3,{mv:'moon',up:U('Power. Apply 4 frost to each enemy at the start of each turn.',()=>P.permafrost+=4)}),
   // Thief
-  shiv:K('Stiletto',0,'atk',2,'blades','c','Deal 4 damage.',()=>hit(4),{mv:'knife',up:U('Deal 6 damage.',()=>hit(6))}),
+  shiv:K('Stiletto',0,'atk',2,'blades','c','Deal 4 damage.',()=>hit(4),{mv:'knife',up:U('Deal 6 damage.',()=>hit(6)),alt:A('Bullseye',0,'Deal 3 damage. If the target survives, apply 1 Mark.',()=>{hit(3);if(T.hp>0)addMark(1)},'50% 100%')}),
   quill:K('Quick Ink',0,'atk',2,'blades','c','Deal 3 damage. Draw 1 card.',()=>{hit(3);drawN(1)},{mv:'ink',up:U('Deal 5 damage. Draw 1 card.',()=>{hit(5);drawN(1)})}),
   fanblades:K('Blade Fan',1,'skill',2,'blades','u','Add 3 Thrown Knives to your hand.',()=>{for(let k=0;k<3;k++)give('knife')},{mv:'knife',up:U('Add 4 Thrown Knives to your hand.',()=>{for(let k=0;k<4;k++)give('knife')})}),
   knife:K('Thrown Knife',0,'atk',2,'blades','b','Deal 3 damage. Vanishes when played or discarded.',()=>hit(3),{tok:1,mv:'knife'}),
   cuts:K('Thousand Cuts',2,'power',2,'blades','r','Power. Whenever you play a card, deal 1 damage.',()=>P.cuts++,{mv:'knife',up:{c:1}}),
   finale:K('Grand Finale',1,'atk',2,'blades','u','Deal 3 damage for each other card played this turn.',()=>hit(3*(played-1)),{mv:'crosscut',up:U('Deal 4 damage for each other card played this turn.',()=>hit(4*(played-1)))}),
-  dash:K('Sidestep',1,'skill',2,'shadow','c','Gain 6 block. Draw 1 card.',()=>{gain(6);drawN(1)},{mv:'dodge',up:U('Gain 9 block. Draw 1 card.',()=>{gain(9);drawN(1)})}),
+  dash:K('Sidestep',1,'skill',2,'shadow','c','Gain 6 block. Draw 1 card.',()=>{gain(6);drawN(1)},{mv:'dodge',up:U('Gain 9 block. Draw 1 card.',()=>{gain(9);drawN(1)}),alt:A('Fox Trot',0,'Gain 5 block.',()=>gain(5),'100% 100%')}),
   gamble:K('Calculated Gamble',0,'skill',2,'shadow','u','Discard your hand, then draw that many cards. Once per fight.',()=>{const n=hand.length;dropAll();drawN(n)},{ex:1,mv:'dodge',up:U('Discard your hand, then draw that many cards.',()=>{const n=hand.length;dropAll();drawN(n)},{ex:0})}),
   tumble:K('Tumble',0,'skill',2,'shadow','c','Discard a random card. Draw 2 cards.',()=>{tossOne();drawN(2)},{mv:'dodge',up:U('Discard a random card. Draw 3 cards.',()=>{tossOne();drawN(3)})}),
   caltrops:K('Caltrops',1,'atk',2,'shadow','c','Deal 8 damage to every enemy. Sly: deal 8 damage to every enemy.',()=>hit(8),{cleave:1,sly:()=>hit(8),mv:'knife',up:U('Deal 11 damage to every enemy. Sly: deal 11 damage to every enemy.',()=>hit(11),{sly:()=>hit(11)})}),
@@ -314,14 +318,59 @@ const cards={
   // The Court Jester's temporary card. Never enters the deck, can't be upgraded or copied, ignores Echo.
   laugh:K('Last Laugh',1,'atk',-1,'wager','b','Deal 6 damage to the Jester and cancel his +9 wager. Gone at the end of the turn.',()=>{const j=foes.find(f=>f.o.jester&&f.hp>0);if(j){T=j;hit(6);if(intentOf(j)[0]==='Fool’s Wager')j.intent=[j.intent[0],j.intent[1]-9,j.intent[2]]}},{tok:1,laugh:1,mv:'knife'})
 }
-// Look up a card by deck ID. An ID ending in + is the upgraded version.
+// Deck IDs. A plain ID is the printed card. + marks the gilded upgrade and * the alternate edition (starter types).
+// A margin note adds @, the note and a serial that makes that physical copy unique: cut*@shell3.
+// Old saves only hold plain and + IDs, which read as before.
+function parseId(id){const m=/^([a-z]+)([+*]?)(?:@([a-z]+)(\d+))?$/.exec(id);return {base:m[1],ed:m[2],note:m[3]||null,serial:m[4]?+m[4]:0}}
 function cd(id){
-  const plus=id.endsWith('+'),base=cards[plus?id.slice(0,-1):id]
-  if(!plus)return base
-  return {...base,...base.up,n:base.n+'+',plus:true,up:null}
+  const {base:b,ed,note}=parseId(id),base=cards[b]
+  const c=ed==='+'?{...base,...base.up,n:base.n+'+',plus:true,up:null,alt:null}:ed==='*'?{...base,...base.alt,alternate:true,up:null,alt:null}:base
+  return note?{...c,note}:c
 }
-const baseId=id=>id.replace(/\+$/,'')
-const canUpgrade=id=>!id.endsWith('+')&&!!cards[id].up
+const baseId=id=>parseId(id).base
+// Either edition closes a copy to further illumination.
+const canUpgrade=id=>{const p=parseId(id);return !p.ed&&!!cards[p.base].up}
+const hasAlt=id=>{const p=parseId(id);return !p.ed&&!!cards[p.base].alt}
+// The same copy in another edition, keeping its note.
+const edition=(id,ed)=>{const p=parseId(id);return p.base+ed+(p.note?'@'+p.note+p.serial:'')}
+// A printed copy keeps the edition but not the handwriting.
+const plainCopy=id=>{const p=parseId(id);return p.base+p.ed}
+const nextSerial=()=>1+Math.max(0,...deck.map(id=>parseId(id).serial))
+const annotate=(id,note)=>plainCopy(id)+'@'+note+nextSerial()
+// An exact copy (the Mirror Pool) keeps the note as a new physical copy with its own serial.
+const exactCopy=id=>{const p=parseId(id);return p.note?annotate(id,p.note):id}
+const pressable=id=>!cd(id).tok
+// Margin notes: name, cell in press-notes.webp, rules. Each fires once per fight, on the first manual play of its copy.
+const notes={
+ rose:['Rose','0% 0%','Deal 3 damage to the enemy this card struck, if it still stands.'],
+ shell:['Shell','50% 0%','Gain 4 block.'],
+ feather:['Feather','100% 0%','Draw 1 card.'],
+ dragon:['Dragon','0% 100%','Gain 5 gold.'],
+ moon:['Moon','50% 100%','Gain 1 energy next turn.'],
+ grapes:['Grapes','100% 100%','Heal 2 HP.']
+}
+let inked=new Set()
+// Runs after the whole play, before victory. Never from Echo, the Mirror, discards, Sly or hero abilities, which don't come through here.
+function readNote(id,c,struck){
+  if(!c.note||inked.has(id)||hp<=0)return ''
+  inked.add(id)
+  const k=c.note
+  if(k==='rose'){if(struck.hp<=0)return ' Rose note: its target has fallen.';const t=T;T=struck;const d=pierce(3);T=t;return ' Rose note: '+d+' damage.'}
+  if(k==='shell')block+=4
+  if(k==='feather')drawN(1)
+  if(k==='dragon')gold+=5
+  if(k==='moon')nextEnergy++
+  if(k==='grapes'){const got=heal(2);return got?' Grapes note: +'+got+' HP.':' Grapes note: you are already at full HP.'}
+  return ' '+notes[k][0]+' note: '+notes[k][2].toLowerCase().replace(/\.$/,'')+'.'
+}
+const noteIcon=(k,cls='')=>`<span class="note-art ${cls}" aria-hidden="true" style="background-position:${notes[k][1]}"></span>`
+// The note line on a card face, below the rules, with a separate status in a fight.
+function noteLine(id){
+  const k=parseId(id).note
+  if(!k)return ''
+  const used=phase==='battle'&&inked.has(id)
+  return `<span class="margin ${used?'used':''}">${noteIcon(k)}<span><span class="note-name">${notes[k][0]} note</span> ${notes[k][2]} Once per fight.${phase==='battle'?`<span class="note-state">${used?'Used this fight':'Ready'}</span>`:''}</span></span>`
+}
 const rarities={b:'Starter',c:'Common',u:'Uncommon',r:'Rare'}
 const keywords={
   Valor:'Each hit from your attacks deals 1 more damage per Valor.',
@@ -342,7 +391,7 @@ function show(html){
   if(!modal.open)modal.showModal()
   modal.scrollTop=0
 }
-document.querySelector('#help').onclick=()=>show('<h2>How to play</h2><p>Choose a hero and follow the gold-rimmed stops up the map to defeat the guardian of the King’s Road, take the Crown Road to its master, then climb to the Last Scriptorium, where the Author waits. The map shows which boss waits at the end of each road. Tap a card to play it. The red tab shows its energy cost. You get 3 energy each turn.</p><p>Check the enemy’s next attack. Block absorbs damage for one turn. Burn hurts the enemy before it attacks, then drops by 1.</p><p>End your turn to discard your hand and draw five more. The discard pile reshuffles when needed. Win a duel for gold and a card. Elites also grant relics. Visit abbeys to heal, erase a card or illuminate one. Vaults offer relics and scribes offer free cards. Merchants sell cards, relics and erasures for gold, and wayside stops hold small stories with choices. Your run saves after every stop, so you can close the page and continue later.</p><p>When more than one enemy appears, tap an enemy, or Tab to it and press Enter, to aim your attacks. Arrow keys switch targets. A raised pavise sends attacks on the guard’s allies to the guard; Pierce gets past it and Cleave hits every enemy.</p><p>Each hero has an ability beside their portrait, used once per turn at no energy cost: the Knight spends Resolve earned by blocking blows, the Wizard casts a spell woven from two schools of magic, and the Thief spends the Combo built by playing cards. Tap it to see the choices.</p><p>Each enemy shows its intent for the turn; a Bone Cantor spends a turn raising its fallen Levy unless you stop it, the Rat King’s court flees when he falls, and the Mad Illuminator’s imps dissolve with him. On a Redaction turn the Author marks the leftmost card in your hand: play it that turn or it is sealed until his next turn ends. Before the final battle you take one material: Gold Leaf, Scarlet Ink or Binder’s Shears.</p><p>Each hero drafts only their own cards, built around three strategies. Mix them: the strongest decks join two together.</p>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'.</b> '+v+'</p>').join(''))
+document.querySelector('#help').onclick=()=>show('<h2>How to play</h2><p>Choose a hero and follow the gold-rimmed stops up the map to defeat the guardian of the King’s Road, take the Crown Road to its master, then climb to the Last Scriptorium, where the Author waits. The map shows which boss waits at the end of each road. Tap a card to play it. The red tab shows its energy cost. You get 3 energy each turn.</p><p>Check the enemy’s next attack. Block absorbs damage for one turn. Burn hurts the enemy before it attacks, then drops by 1.</p><p>End your turn to discard your hand and draw five more. The discard pile reshuffles when needed. Win a duel for gold and a card. Elites also grant relics. Visit abbeys to heal, erase a card or illuminate one. Vaults offer relics and scribes offer free cards. Merchants sell cards, relics and erasures for gold, and wayside stops hold small stories with choices. Your run saves after every stop, so you can close the page and continue later.</p><p>When more than one enemy appears, tap an enemy, or Tab to it and press Enter, to aim your attacks. Arrow keys switch targets. A raised pavise sends attacks on the guard’s allies to the guard; Pierce gets past it and Cleave hits every enemy.</p><p>Each hero has an ability beside their portrait, used once per turn at no energy cost: the Knight spends Resolve earned by blocking blows, the Wizard casts a spell woven from two schools of magic, and the Thief spends the Combo built by playing cards. Tap it to see the choices.</p><p>Each enemy shows its intent for the turn; a Bone Cantor spends a turn raising its fallen Levy unless you stop it, the Rat King’s court flees when he falls, and the Mad Illuminator’s imps dissolve with him. On a Redaction turn the Author marks the leftmost card in your hand: play it that turn or it is sealed until his next turn ends. Before the final battle you take one material: Gold Leaf, Scarlet Ink or Binder’s Shears.</p><p>Each starting card has two illuminated editions: the gilded card or an alternate edition with its own rules. A Printing House on the King’s Road and the Crown Road prints a copy of a card for 65 gold or writes a margin note on one for 35. A note works on that copy’s first play in each fight.</p><p>Each hero drafts only their own cards, built around three strategies. Mix them: the strongest decks join two together.</p>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'.</b> '+v+'</p>').join(''))
 document.querySelector('#home').onclick=()=>{
   if(resolving)return
   if(!['title','menu','finished'].includes(phase)) show('<p>Abandon this run?</p><button data-action="abandon">Return to title</button> ')
@@ -390,7 +439,7 @@ function fight(){
   // Bosses and set pieces keep their numbers. Act III's Crown Road fights start where the Crown Road ended.
   const set=stage===2||(beasts[members[0]][4]||{}).set
   scaling={scale:set?0:node.r+(acts[act-1].lift||0),bump:[asc>=2?1:0,asc>=7?2:0,asc>=10?3:0][stage],tough:[1,asc>=1?1.15:1,asc>=3?1.15:1][stage],many:members.length>1}
-  uidNext=0;raise='none';bellRung=false;fallNote='';graceOpen=false;freshArts();freshRedact()
+  uidNext=0;raise='none';bellRung=false;fallNote='';graceOpen=false;freshArts();freshRedact();inked=new Set()
   foes=members.map(id=>makeFoe(id,true))
   // The day-4 material only counts in the final battle. It is read from the stop visited on the map.
   material=act===acts.length&&stage===2&&(trail.find(n=>n.material)||{}).material||null;matSpent=false;shorn=0
@@ -637,6 +686,7 @@ function cast(i){
   const dealt=was.life-sumHP(),e=struck
   const delta=(n,label)=>n>0&&'+'+n+' '+label
   log=c.n+(times>1?' (twice)':'')+(guard?' · the pavise takes it':'')+(c.cleave&&foes.length>1?' · every enemy':'')+' · '+[absorbed&&absorbed+' absorbed',dealt>0&&dealt+' damage',delta(block-was.block,'block'),delta(hp-was.hp,'HP'),hp<was.hp&&'−'+(was.hp-hp)+' HP',delta(e.burn-was.burn,'burn'),delta(e.frost-was.frost,'frost'),delta(e.mark-was.mark,'Mark'),delta(valor-was.valor,'Valor'),delta(energy-was.energy,'energy'),delta(hand.length-was.cards,hand.length-was.cards===1?'card':'cards'),c.k==='power'&&'Power active'].filter(Boolean).join(' · ')+fallNote+(raise==='pending'&&aim.o.corpse&&aim.hp<=0?' The Cantor begins a raising chant.':'')+(struck.o.calls&&struck.hp<=0&&foes.some(f=>f.fled)?struck.o.calls.scatter:'')
+  log+=readNote(id,c,struck)
   if(!c.laugh)noteArt(c)
   return {c,dealt,struck,was,aim}
 }
@@ -706,13 +756,13 @@ async function endTurn(){
 }
 function card(id,i,action='play',note=''){
   const c=cd(id),way=c.s==='bestiary'?'Bestiary':c.s==='wager'?'The Jester’s wager':c.h>=0&&heroes[c.h][7].find(s=>s[0]===c.s)[1]
-  const tag=[way,c.r!=='b'&&`<span class="rar-${c.r}">${rarities[c.r]}</span>`].filter(Boolean).join(' · ')
+  const tag=[way,c.r!=='b'&&`<span class="rar-${c.r}">${rarities[c.r]}</span>`,c.alternate&&'Alternate edition'].filter(Boolean).join(' · ')
   const kw=c.cleave?icon('cleave','Cleave'):c.pierce?icon('pierce','Pierce'):''
   // Spellweaving: show what this card would do to the primed school before it is played.
   const weave=action==='play'&&phase==='battle'&&heroIndex===1&&c.h===1&&schools[c.s]&&!skill.spell&&!skill.cast?
     `<span class="weave">${!skill.primed?'Primes '+schools[c.s]:skill.primed===c.s?'Keeps '+schools[c.s]+' primed':'Weaves '+spells[weaves[[skill.primed,c.s].sort().join('+')]][0]}</span>`:''
-  const face=`<span class="cost" aria-label="${c.c} energy">${c.c}</span>${miniature(id)}<b>${c.n}</b><span class="effects">${tag?`<i class="way">${tag}</i>`:''}${kw}${c.t}</span>${weave}${note}`
-  const cls=`paper card ${c.k} ${c.plus?'plus':''} r-${c.r}`
+  const face=`<span class="cost" aria-label="${c.c} energy">${c.c}</span>${miniature(id)}<b>${c.n}</b><span class="effects">${tag?`<i class="way">${tag}</i>`:''}${kw}${c.t}</span>${noteLine(id)}${weave}${note}`
+  const cls=`paper card ${c.k} ${c.plus?'plus':''} ${c.alternate?'alt':''} r-${c.r}`
   if(action==='read')return `<div class="${cls}">${face}</div>`
   const off=(action==='play'&&c.c>energy)||(action==='buy'&&note.includes('sold'))
   return `<button class="${cls}" data-action="${action}" data-index="${i}" ${off?'disabled':''}>${face}</button>`
@@ -787,7 +837,7 @@ function sealedCard(){
   return `<div class="paper card sealed ${c.k}" role="img" aria-label="${c.n} is sealed by Redaction. It returns to your discard pile after the Author’s next turn."><span class="cost" aria-hidden="true">${c.c}</span>${miniature(redact.card)}<b>${c.n}</b><span class="effects">Sealed by Redaction. Returns after the Author’s next turn.</span></div>`
 }
 function inspect(){
-  show('<h2>Your deck</h2>'+[...new Set(deck)].sort().map(id=>'<div class="relic">'+miniature(id)+'<div><b>'+deck.filter(c=>c===id).length+' × '+cd(id).n+' · '+cd(id).c+' energy</b><br>'+cd(id).t+'</div></div>').join(''))
+  show('<h2>Your deck</h2>'+[...new Set(deck)].sort().map(id=>'<div class="relic">'+miniature(id)+'<div><b>'+deck.filter(c=>c===id).length+' × '+cd(id).n+' · '+cd(id).c+' energy</b>'+(cd(id).alternate?' <i class="way">Alternate edition</i>':'')+'<br>'+cd(id).t+noteLine(id)+'</div></div>').join(''))
 }
 
 // Rewards
@@ -857,10 +907,12 @@ const sites={
  boss:[5,'Boss','Defeat the guardian of the road.'],
  shop:[0,'Merchant','Spend gold on cards, relics and erasures.','wayside'],
  event:[1,'Wayside','Something waits on the road.','wayside'],
- material:[0,'Material','Take one material for the final battle.','scrip']
+ material:[0,'Material','Take one material for the final battle.','scrip'],
+ press:[0,'Printing House','Print a copy of a card or write a margin note.','locations']
 }
 function placeName(n){return n.material?materials[n.material][0]:n.enemy?(groups[n.enemy]?groups[n.enemy].name:beasts[n.enemy][0]):sites[n.type][1]}
 function landmark(type,id){
+ if(type==='press')return '<span class="landmark press-pin" aria-hidden="true"></span>'
  if(type==='material')return scrip((materials[id]||materials.leaf)[1],'landmark')
  if(id&&beasts[id]&&beasts[id][4]&&beasts[id][4].icon)return scrip(beasts[id][4].icon,'landmark')
  if(id&&beasts[id]&&beasts[id][4]&&beasts[id][4].tell)return `<span class="landmark tell-art" aria-hidden="true" style="${tellTile(beasts[id][4].tell,'0%')}"></span>`
@@ -901,6 +953,8 @@ const plates=[
 const cell=n=>`background-position:${n%3*50}% ${Math.floor(n/3)*100}%`
 // Any card without a miniature falls back to an illuminated initial in its hero's colour.
 function miniature(id){
+  const ed=cd(id)
+  if(ed.alternate)return `<span aria-hidden="true" class="art drawing"><span class="press-art" style="background-position:${ed.art}"></span></span>`
   id=baseId(id)
   if(id==='laugh')return '<span aria-hidden="true" class="art drawing"><span class="tell-art" style="background-position:100% 100%"></span></span>'
   if(id==='knife')return '<span aria-hidden="true" class="art drawing"><span class="wayside" style="background-position:100% 0"></span></span>'
@@ -928,9 +982,10 @@ function bar(){
 }
 
 // Map
+// Day 5 of Act I and day 6 of Act II hold a Printing House in place of a wayside stop.
 const rowsByAct=[
- [['battle','battle','event'],['battle','shop','event'],['elite','battle','rest'],['treasure','treasure','treasure'],['battle','elite','event'],['shop','rest','elite'],['rest','battle','ink'],['boss']],
- [['battle','event','battle'],['elite','shop','battle'],['event','battle','rest'],['treasure','treasure','treasure'],['elite','battle','shop'],['event','rest','elite'],['rest','rest','ink'],['boss']],
+ [['battle','battle','event'],['battle','shop','event'],['elite','battle','rest'],['treasure','treasure','treasure'],['battle','elite','press'],['shop','rest','elite'],['rest','battle','ink'],['boss']],
+ [['battle','event','battle'],['elite','shop','battle'],['event','battle','rest'],['treasure','treasure','treasure'],['elite','battle','shop'],['press','rest','elite'],['rest','rest','ink'],['boss']],
  // Act III: six days. Every road meets the Illuminator on day 3, then splits into the three materials.
  [['battle','battle','shop'],['rest','treasure','elite'],['elite'],['material','material','material'],['rest','shop','ink'],['boss']]
 ]
@@ -945,6 +1000,8 @@ function generate(){
  for(const row of map)if(row.length===1&&row[0].type==='elite')row[0].enemy=a.midboss
  const mats=shuffle(Object.keys(materials))
  for(const n of map.flat().filter(n=>n.type==='material'))n.material=mats.pop()
+ // Each Printing House rolls its three notes once, so Back and reloads show the same ones.
+ for(const n of map.flat().filter(n=>n.type==='press'))n.notes=shuffle(Object.keys(notes)).slice(0,3)
  for(const type of ['battle','elite']){
    let bag=shuffle(a[type])
    for(const row of map){
@@ -1012,6 +1069,7 @@ function enter(){
  if(node.type==='shop')return shop()
  if(node.type==='event'&&!node.enemy)return tale(node.event)
  if(node.type==='material')return materialStop()
+ if(node.type==='press')return press()
  stage=node.type==='boss'?2:node.type==='elite'?1:0
  fight()
  // Set pieces open with a scene over the fight. Close, Begin or Escape skips it.
@@ -1031,11 +1089,28 @@ function abbey(){
 }
 const restHeal=()=>{heal(asc>=4?10:14);chart()}
 function forget(){pickCard('Erase one card','It leaves your deck for the rest of the run.',()=>true,i=>{deck.splice(i,1);chart()},'Back',abbey)}
-function gild(){pickCard('Illuminate one card','Each card shows how it will read once illuminated.',canUpgrade,i=>{deck[i]+='+';chart()},'Back',abbey,true)}
+function gild(){pickCard('Illuminate one card','Each card shows how it will read once illuminated.',canUpgrade,i=>illuminate(i,chart,gild),'Back',abbey,true)}
+// Manual illumination. A starter type compares its current card, the gilded upgrade and the alternate edition,
+// and the choice is confirmed once. Back returns to the card list without spending the visit. Other cards are gilded.
+function illuminate(i,done,back){
+ if(!hasAlt(deck[i])){deck[i]=edition(deck[i],'+');return done()}
+ picking={i,done,back,ed:''};compare()
+}
+function compare(){
+ phase='compare'
+ const {i,ed}=picking,id=deck[i]
+ const choice=(mark,label,k)=>`<div class="edition"><small>${label}</small>${card(edition(id,mark),k,'edition').replace('<button class="',`<button aria-pressed="${ed===mark}" class="${ed===mark?'chosen ':''}`)}</div>`
+ main.innerHTML=bar()+pressScene('100% 0%')+`<h2>Choose an edition</h2><p>Gild this card as it is, or have it set in its alternate edition. Either one is final for this copy.</p><div class="compare"><div class="edition"><small>Now</small>${card(id,0,'read')}</div>${choice('+','Gilded',0)}${choice('*','Alternate',1)}</div><div class="choices"><button class="action" data-action="editionok" ${ed?'':'disabled'}>${ed?'Illuminate as '+cd(edition(id,ed)).n:'Choose an edition'}</button><button data-action="editionback">Back</button></div>`
+}
+function pickEdition(k){if(phase!=='compare')return;picking.ed=k?'*':'+';compare();main.querySelector('[data-action="editionok"]').focus()}
+function confirmEdition(){
+ if(phase!=='compare'||!picking.ed)return
+ phase='busy';deck[picking.i]=edition(deck[picking.i],picking.ed);picking.done()
+}
 // A reusable deck picker for erasing, illuminating and copying cards.
 function pickCard(title,text,filter,done,skip='Skip',back=chart,preview=false){
  phase='pick';picking={done,back}
- main.innerHTML=bar()+`<h2>${title}</h2><p>${text}</p><div class="hand">`+deck.map((id,i)=>filter(id)?card(preview?id+'+':id,i,'pick'):'').join('')+`</div><button class="action" data-action="pickskip">${skip}</button>`
+ main.innerHTML=bar()+`<h2>${title}</h2><p>${text}</p><div class="hand">`+deck.map((id,i)=>filter(id)?card(preview?edition(id,'+'):id,i,'pick',preview&&hasAlt(id)?'<span class="weave">Or its alternate edition</span>':''):'').join('')+`</div><button class="action" data-action="pickskip">${skip}</button>`
 }
 function picked(i){if(phase==='pick'&&deck[i]){phase='busy';picking.done(i)}}
 function treasure(kind,title=''){
@@ -1088,6 +1163,54 @@ function nextAct(){
  main.innerHTML=bar()+scene('victory')+`<small>Act II</small><h1>${acts[1].name}</h1><p>${fallen} has fallen and the Crown Road lies open. ${beasts[bossOf()][0]} waits at its end, and the beasts on the way are older and meaner.${mended?` You rest at the road’s edge and recover ${mended} HP.`:''}</p><button class="action" data-action="onward">Take the road</button>`
 }
 
+// The Printing House: one job per visit, previewed before paying. Not a merchant, so the Crown Key doesn't apply.
+const PRINT=65,MARGIN=35
+let pressing={}
+const pressScene=cell=>`<div class="vignette press" aria-hidden="true" style="background-position:${cell}"></div>`
+const notable=id=>pressable(id)&&!parseId(id).note
+function press(){
+ phase='press';pressing={}
+ if(!node.notes){node.notes=shuffle(Object.keys(notes)).slice(0,3);save('node')}
+ const can=[deck.some(pressable),deck.some(notable)],cost=[PRINT,MARGIN]
+ const why=k=>!can[k]?(k?'Every card already has a note.':'You have no card to copy.'):gold<cost[k]?`You need ${cost[k]-gold} more gold.`:''
+ main.innerHTML=bar()+pressScene('0% 0%')+`<small>Printing House</small><h1>The Printing House</h1><p>The printer holds up two pages. “Same words,” he says. “Different ending.” He takes one job per visit. You have ${gold} gold.</p><div class="choices column">`+
+  `<button class="route" data-action="pressjob" data-index="0" ${why(0)?'disabled':''}><span><b>Print a copy · ${PRINT} gold</b><br>Add a copy of one card in your deck, in the same edition. Margin notes are handwritten, so they stay with the original.${why(0)?`<br><i>${why(0)}</i>`:''}</span></button>`+
+  `<button class="route" data-action="pressjob" data-index="1" ${why(1)?'disabled':''}><span><b>Add marginalia · ${MARGIN} gold</b><br>Write one note on a card that has none: ${node.notes.map(k=>notes[k][0]).join(', ')}.${why(1)?`<br><i>${why(1)}</i>`:''}</span></button>`+
+  `</div><button class="action" data-action="leave">Leave without printing</button>`
+}
+function pressJob(k){
+ if(phase!=='press'&&phase!=='pressnote'&&phase!=='pressconfirm')return
+ if(k===0)return pickCard('Print a copy',`Choose the card to copy for ${PRINT} gold. The copy has the same edition and no note.`,pressable,i=>pressPreview({job:'print',i}),'Back',press)
+ pickCard('Add marginalia',`Choose a card without a note. The note costs ${MARGIN} gold.`,notable,i=>pressNotes(i),'Back',press)
+}
+function pressNotes(i){
+ phase='pressnote';pressing={job:'note',i}
+ main.innerHTML=bar()+pressScene('100% 100%')+`<h2>Choose a note</h2><p>For ${cd(deck[i]).n}. It belongs to this copy for the rest of the run and works on its first play in each fight.</p><div class="choices column">`+node.notes.map((k,n)=>`<button class="route note-choice" data-action="pressnote" data-index="${n}">${noteIcon(k,'big')}<span><b>${notes[k][0]}</b><br>${notes[k][2]}</span></button>`).join('')+`</div><button class="action" data-action="pressback">Back</button>`
+}
+function pressNote(n){if(phase==='pressnote'&&node.notes[n])pressPreview({job:'note',i:pressing.i,note:node.notes[n]})}
+function pressPreview(job){
+ phase='pressconfirm';pressing=job
+ const id=deck[job.i],print=job.job==='print',cost=print?PRINT:MARGIN,made=print?plainCopy(id):annotate(id,job.note)
+ main.innerHTML=bar()+`<div class="press-confirm"><span class="press-art courier" aria-hidden="true"></span><div><h2>${print?'Print this copy?':'Write this note?'}</h2><p>${print?'The new copy joins your deck. Your original keeps any note it has.':'This copy keeps the note for the rest of the run.'} It costs ${cost} gold, leaving you ${gold-cost}.</p></div></div><div class="hand">${card(made,0,'read')}</div><div class="choices"><button class="action" data-action="pressok">Pay ${cost} gold</button><button data-action="pressback">Back</button></div>`
+}
+function pressBack(){
+ if(phase==='pressnote')return pressJob(1)
+ if(phase==='pressconfirm')return pressing.job==='note'?pressNotes(pressing.i):pressJob(0)
+}
+// Payment, the changed deck and the finished stop are saved together.
+function pressOk(){
+ if(phase!=='pressconfirm')return
+ phase='busy'
+ const {job,i,note}=pressing,cost=job==='print'?PRINT:MARGIN,id=deck[i]
+ if(!id||gold<cost)return press()
+ const made=job==='print'?plainCopy(id):annotate(id,note)
+ gold-=cost
+ if(job==='print')deck.push(made);else deck[i]=made
+ node.done=true;node.job=job;save('map')
+ phase='event-done'
+ main.innerHTML=bar()+pressScene(job==='print'?'0% 100%':'100% 100%')+`<h1>${job==='print'?'Fresh from the press':'Written in the margin'}</h1><p>${job==='print'?`A new ${cd(made).n} joins your deck.`:`${cd(made).n} now carries the ${notes[note][0]} note.`} You have ${gold} gold.</p><div class="hand">${card(made,0,'read')}</div><button class="action" data-action="onward">Continue</button>`
+}
+
 // Merchant
 const price=n=>Math.round(n*(asc>=8?1.2:1)*(.9+Math.random()*.2))
 function stock(){
@@ -1131,7 +1254,7 @@ function eraseBuy(){
 
 // Wayside events. Each option: label, note, test, outcome. An outcome returns the closing text,
 // or opens another screen itself and returns nothing.
-const randomUpgrade=n=>{const ids=shuffle(deck.map((id,i)=>canUpgrade(id)?i:-1).filter(i=>i>=0)).slice(0,n);ids.forEach(i=>deck[i]+='+');return ids.length}
+const randomUpgrade=n=>{const ids=shuffle(deck.map((id,i)=>canUpgrade(id)?i:-1).filter(i=>i>=0)).slice(0,n);ids.forEach(i=>deck[i]=edition(deck[i],'+'));return ids.length}
 const events={
  shrine:{title:'The Wayside Shrine',scene:'abbey',text:'A saint carved into a hollow oak watches the road. Coins glint in the moss at her feet.',options:[
   ['Pray','Heal 12 HP.',()=>true,()=>{heal(12);return 'The bark is warm under your hand. Your wounds close a little.'}],
@@ -1160,11 +1283,11 @@ const events={
   ['Rescue a book','Lose 5 HP. Choose a card to keep.',()=>true,()=>{lose(5);node.done=true;save('map');draft('Saved from the flames','elite')}],
   ['Warm your hands','Heal 8 HP.',()=>true,()=>{heal(8);return 'It is a shame about the books.'}]]},
  pool:{title:'The Mirror Pool',scene:'',text:'Still water in a stone basin shows your face, and something standing behind it.',options:[
-  ['Reach in','Copy a card in your deck. Lose 4 maximum HP.',()=>true,()=>{pickCard('Copy one card','The pool gives back what you show it.',()=>true,i=>{deck.push(deck[i]);maxHP-=4;hp=Math.min(hp,maxHP);settle('Your hand comes back cold, holding two of the same page.')},'Pull back',()=>settle('You pull your hand out before the water closes.'))}],
+  ['Reach in','Copy a card in your deck. Lose 4 maximum HP.',()=>true,()=>{pickCard('Copy one card','The pool gives back what you show it.',()=>true,i=>{deck.push(exactCopy(deck[i]));maxHP-=4;hp=Math.min(hp,maxHP);settle('Your hand comes back cold, holding two of the same page.')},'Pull back',()=>settle('You pull your hand out before the water closes.'))}],
   ['Wash your hands','Erase a card.',()=>deck.length>1,()=>{pickCard('Wash one card away','It leaves your deck for the rest of the run.',()=>true,i=>{deck.splice(i,1);settle('The ink runs off into the water.')},'Keep your cards',()=>settle('You dry your hands on your cloak.'))}],
   ['Leave','',()=>true,()=>'You do not look back.']]}
 }
-function gild2(){pickCard('Illuminate one card','The old man waits with his brush.',canUpgrade,i=>{deck[i]+='+';settle('The gold leaf takes. The page is finer than before.')},'Never mind',()=>settle('He shrugs and goes back to his page.'),true)}
+function gild2(){pickCard('Illuminate one card','The old man waits with his brush.',canUpgrade,i=>illuminate(i,()=>settle('The gold leaf takes. The page is finer than before.'),gild2),'Never mind',()=>settle('He shrugs and goes back to his page.'),true)}
 function tale(id){
  phase='event'
  const e=events[id]
@@ -1187,6 +1310,8 @@ function settle(text){
 function archive(){
  const list=ids=>'<div class="hand">'+ids.map((id,i)=>card(id,i,'read')).join('')+'</div>'
  show('<div class="collection"><h2>The card book</h2><p>Every hero starts with Strikes and Guards, then drafts their own cards plus the shared Bestiary cards. Rare cards turn up less often. Abbeys and some wayside stops illuminate a card, which improves it for the rest of the run.</p>'+list(['cut','guard'])+'<h2>Bestiary cards</h2><p>Any hero can draft these.</p>'+list(marginalia)+
+  '<h2>Two editions</h2><p>At an abbey or with the Old Illuminator, each starting card can be gilded or set in its alternate edition. Either one is final for that copy. Random illumination always gilds.</p>'+['cut','guard','bash','wall','ember','veil','shiv','dash'].map(id=>list([id,id+'+',id+'*'])).join('')+
+  '<h2>Margin notes</h2><p>A Printing House writes one note on one copy of a card. The note works on that copy’s first play in each fight.</p>'+Object.keys(notes).map(k=>`<div class="relic">${noteIcon(k,'big')}<div><b>${notes[k][0]}</b><br>${notes[k][2]}</div></div>`).join('')+
   heroes.map(([name,,,,,,,ways],h)=>'<h2>'+name+'</h2>'+ways.map(([key,title,about])=>'<h3>'+title+'</h3><p>'+about+'</p>'+list(Object.keys(cards).filter(id=>cards[id].h===h&&cards[id].s===key))+relics.map((r,i)=>r[2]===h&&r[3]===key?relicTile(i):'').join('')).join('')).join('')+
   '<h2>Keywords</h2>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'.</b> '+v+'</p>').join('')+
   '<h2>Relics for every hero</h2>'+relics.map((r,i)=>r[2]<0?relicTile(i):'').join('')+
@@ -1241,7 +1366,9 @@ const actions = new Map(Object.entries({
   menu, archive, bestiary, start, play, take, visit, claim, forget, gild, buy, choose, resume,
   pick: picked, target: aimAt, end: endTurn, arts: openArts, useart: useArt, deck: inspect, buyrelic: buyRelic, erasebuy: eraseBuy,
   pickskip: () => { if (phase==='pick') { phase='busy'; picking.back() } },
-  leave: () => phase==='shop' && chart(),
+  leave: () => ['shop','press'].includes(phase) && chart(),
+  pressjob: pressJob, pressnote: pressNote, pressok: pressOk, pressback: pressBack,
+  edition: pickEdition, editionok: confirmEdition, editionback: () => phase==='compare' && picking.back(),
   onward: () => ['act','event-done'].includes(phase) && chart(),
   ascup: h => pickAsc(h,1), ascdown: h => pickAsc(h,-1),
   help: () => document.querySelector('#help').click(),

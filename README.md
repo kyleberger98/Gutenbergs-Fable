@@ -4,12 +4,13 @@ Open index.html in a browser. No server, account, or installation required. Choo
 
 A run crosses three acts. Act I, the King’s Road, ends with one of three bosses: Redwing, Queen of the Eyrie, the Black Knight or the Court Jester. Act II, the Crown Road, has older, meaner versions of the same beasts and ends with the Crown Eater or the False Saint. Act III, the Last Scriptorium, is a six-day finale that ends with the Author. Each act rolls its boss once when its map is drawn, and the map shows the boss's emblem, name and a tactical hint from day one. Between acts you recover half your missing HP. Only defeating the Author wins the run and opens the next ascension level.
 
-Choose a gold-rimmed stop at the bottom and travel upward. In Acts I and II each row has three lanes until the boss. Straight roads preserve access to each lane, and random diagonal forks let you change course. Sites shuffle within each row. Day four always grants a relic.
+Choose a gold-rimmed stop at the bottom and travel upward. In Acts I and II each row has three lanes until the boss. Straight roads preserve access to each lane, and random diagonal forks let you change course. Sites shuffle within each row. Day four always grants a relic. Day five of Act I and day six of Act II each hold a Printing House.
 
 - Duels pay gold and a card draft. Elites also guard relics. Bosses pay a relic and a draft of rare cards.
 - Scribes offer a free draft. Abbey monks heal 14 HP, erase a card, or illuminate one.
 - Merchants sell cards, relics and one erasure for gold. One card is always on sale.
 - Wayside stops hold short stories with choices. Each one appears at most once per run.
+- A Printing House prints a copy of a card or writes a margin note on one.
 - At a vault, choose a run-long relic. Open Relics during combat to review your bonuses.
 - Play cards using energy. Block expires each turn. Burn triggers before the enemy attacks and then decays by one. The Holy Grail leaves the deck for the rest of the fight after use.
 
@@ -122,19 +123,70 @@ The shipped values: the Knight earns 1 Resolve per 4 absorbed (from 3), Winged K
 
 Cards are Common, Uncommon or Rare. Duels lean toward commons, elites toward uncommons, and bosses offer only rares. Every card has an illuminated version, shown with a + and a green name, that improves its numbers or lowers its cost. Abbeys, the Old Illuminator and the Wayside Shrine illuminate cards.
 
+## Editions and the Printing House
+
+### Two editions
+
+When you choose a card to illuminate at an abbey or with the Old Illuminator, the eight starting card types open a comparison: the card as it is, its gilded (+) upgrade, and an alternate edition with its own name, picture and rules. Pick one and confirm it. Back returns to the card list without spending the visit. Either edition is final for that copy. Drafted copies of these types get the same choice. Every other card is gilded as before, and random illumination (the Wayside Shrine, the Old Illuminator's two pages) always gilds. Alternate editions show a blue name.
+
+| Starting card | Alternate edition | Energy | Rules |
+| --- | --- | --- | --- |
+| Strike | Needlepoint | 1 | Deal 9 damage. Pierce. |
+| Guard | Watch Goose | 1 | Gain 6 block. Draw 1 card. |
+| Shield Bash | Battering Ram | 1 | Deal 6 damage to every enemy. Gain 5 block. |
+| Rampart | Moving Keep | 1 | Gain 12 block. |
+| Kindle | Salamander | 1 | Apply 12 burn. |
+| Star Veil | Moon Almanac | 1 | Gain 8 block. Draw 2 cards. |
+| Stiletto | Bullseye | 0 | Deal 3 damage. If the target survives, apply 1 Mark. |
+| Sidestep | Fox Trot | 0 | Gain 5 block. |
+
+An alternate keeps its card's type, school, owner and strategy. Salamander is still an attack, so a raised pavise takes its burn. Salamander and Moon Almanac still prime Fire and Arcane for Spellweaving. The card book shows both paths for all eight.
+
+### The Printing House
+
+One Printing House stands on day 5 of the King's Road and day 6 of the Crown Road, in place of a wayside stop. Maps rolled before this change keep their wayside stops. The house shows both jobs with their prices, your gold and a free way out, and takes one job per visit. Every job is previewed before you pay. Payment, the changed card and the finished stop are saved together, so a reload can't undo or repeat a job. It isn't a merchant: the Crown Key neither discounts it nor is spent, and the merchant's ascension markup doesn't apply.
+
+- **Print a copy** (65 gold) adds a copy of one card in the same edition. Margin notes are handwritten, so the copy has none.
+- **Add marginalia** (35 gold) writes one of three notes on a card that has none. Each house rolls its three notes once, so going back or reloading shows the same ones.
+
+### Margin notes
+
+A note belongs to one physical copy for the rest of the run. Illuminating that copy keeps it. A card holds one note and can't have it replaced. A note works on the first manual play of its copy in each fight, after the card has fully resolved and before any victory. Echo, the Mirror of Echoes, discards, Sly and hero abilities neither repeat it nor use it up. Cards in hand show the note, its full text and whether it is ready or used this fight. The deck view lists each noted copy on its own row.
+
+| Note | Effect |
+| --- | --- |
+| Rose | Deal 3 damage to the enemy the card struck, if it still stands. Armor applies. Valor, Mark, Sleight of Hand and other attack bonuses don't. |
+| Shell | Gain 4 block. Relics that react to block from cards don't add to it. |
+| Feather | Draw 1 card, up to the hand limit. |
+| Dragon | Gain 5 gold, including on the winning play. |
+| Moon | Gain 1 energy next turn. |
+| Grapes | Heal 2 HP. It counts toward the False Saint's cup like any healing. |
+
+The Mirror Pool still copies a card exactly, note included, and the copy is a separate physical card with its own note. The Author's Redaction seals and returns the exact copy, note and all. A fight restored from a save starts with every note ready.
+
+### Edition and note balance
+
+The numbers in assets/expansion/printing-house.md were starting points. I ran single fights (200 per card and hero: the starting deck against Act I elites and the Guard Post, with every copy of one starting card plain, gilded or alternate). Five of the brief's alternates did no better than the plain card: Needlepoint, Battering Ram, Moving Keep, Salamander and Moon Almanac. Watch Goose and Fox Trot trailed their gilded cards, and Bullseye already beat Stiletto+.
+
+The shipped values: Needlepoint 9 damage (from 8), Watch Goose 6 block (from 5), Battering Ram 6 damage and 5 block (from 4 and 3), Moving Keep 12 block (from 10), Salamander 12 burn (from 9), Moon Almanac 8 block (from 5) and Fox Trot 5 block (from 4). Bullseye is unchanged. With these, each alternate lands between its plain and gilded card in single-target fights, or level with the gilded one, and pays off where it differs: Needlepoint against armor and pavises, Battering Ram against groups, Salamander in long fights. The simulated player values card draw very little, so Watch Goose and Moon Almanac should be better for a person than the numbers suggest.
+
+The press prices and notes are the brief's. Over 300 full runs per hero, a simulated player that picks editions and press jobs at random wins 38%, 26% and 34% of runs as the Knight, Wizard and Thief. One that always gilds and walks past the press, which now stands where a wayside stop used to, wins 33%, 25% and 24%. Copies and notes help, but they don't dominate a run.
+
 ## Ascension
 
 Win a run to open the next ascension level for that hero, up to 10. Each level adds one rule on top of every level below it: tougher elites and bosses, harder-hitting duel foes, smaller heals, less gold, higher prices and no rest between acts. Pick the level under the hero on the hero screen.
 
 ## Code
 
-Cards live in the `cards` table in game.js. Each entry lists the owner hero, strategy, rarity, rules text, an effect function and its illuminated version. Relics are in `relics`, beasts in `beasts`, the two acts in `acts`, wayside stories in `events` and ascension rules in `ascensions`. Powers and "once per fight" cards leave the deck for the rest of the fight.
+Cards live in the `cards` table in game.js. Each entry lists the owner hero, strategy, rarity, rules text, an effect function and its illuminated version. Relics are in `relics`, beasts in `beasts`, the three acts in `acts`, wayside stories in `events` and ascension rules in `ascensions`. Powers and "once per fight" cards leave the deck for the rest of the fight.
+
+A deck ID is the card's key, then `+` for the gilded upgrade or `*` for the alternate edition, then `@`, the note and a serial for a noted copy: `cut*@shell3`. The serial keeps two copies with the same note apart. `parseId`, `cd` and `baseId` read every form, and saves from before this change only hold plain and `+` IDs. Alternate editions are the `alt` entries in the `cards` table, and notes are in `notes`.
 
 The card and relic illustrations use row-major CSS sprite sheets. The original cards use folios. The six enemy-inspired draft cards follow the order of marginalia.webp in the marginalia array. Stiletto uses its own illustration. Keep relic order aligned with assets/relics.webp. Second-act beasts reuse first-act art with a darker CSS treatment, and the Act II map has a dusk tint. Open the Bestiary from the title or map to see both acts. The map assigns enemies once per run. Combat effects respect the device reduced motion setting.
 
 ## Card art
 
-Use one legible action per miniature. Keep the flat profile, sparse brown pen lines and muted pigment of the manuscript drawings. Reserve lettering, energy costs and effects for HTML. Check grips, limbs, figure silhouettes and sheet edges at phone size before committing a new card. Run `python build.py` from this directory to export the standalone game one directory up. It also embeds the expansion images the game uses: the Guard Post, Crypt, Court and boss fighters, combat.webp, crypt-court.webp, three-challengers.webp, hero-arts.webp (the ability tiles, one row per hero), manuscript.webp (the hero emblems in its top row), and the Act III fighters with scriptorium-map.webp, scriptorium-scenes.webp and scriptorium-icons.webp.
+Use one legible action per miniature. Keep the flat profile, sparse brown pen lines and muted pigment of the manuscript drawings. Reserve lettering, energy costs and effects for HTML. Check grips, limbs, figure silhouettes and sheet edges at phone size before committing a new card. Run `python build.py` from this directory to export the standalone game one directory up. It also embeds the expansion images the game uses: the Guard Post, Crypt, Court and boss fighters, combat.webp, crypt-court.webp, three-challengers.webp, hero-arts.webp (the ability tiles, one row per hero), manuscript.webp (the hero emblems in its top row), the Act III fighters with scriptorium-map.webp, scriptorium-scenes.webp and scriptorium-icons.webp, and the Printing House sheets press-cards.webp, press-notes.webp, press-scenes.webp and locations.webp.
 
 The 36 strategy cards use six sheets, assets/strategies1.webp to strategies6.webp, each 1536 × 1024 with a 3 × 2 grid read left to right, the same layout as marginalia.webp. The `plates` array in game.js lists which card sits in each cell. Replace a sheet with a new painting in the same layout to restyle its six cards without touching the code.
 
