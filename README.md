@@ -87,7 +87,7 @@ The numbers in assets/expansion/scriptorium.md were a proposal for playtesting. 
 
 The shipped values: the Illuminator has 105 HP, Vermilion Stroke 17 and Spatter 11, and his imps have 14 HP and bite for 6. The Author has 165 HP, Quill Strike 17 and Full Stop 24, and Redaction stays at 8. With these, the Illuminator costs a little less HP than a late Crown Road elite, since every road has to fight him, and the simulated player beats the Author a few points less often than the Act II bosses.
 
-Over 300 full runs per hero at ascension 0, the simulated player reaches Act III in 49% of Knight runs, 47% of Wizard runs and 56% of Thief runs, and wins 32%, 32% and 35%. About two thirds of the runs that reach Act III finish it, close to the share of runs that get through Act II. Each material saves a few HP against the Author. The simulated player doesn't plan around Redaction, so the warning and Binder's Shears should help a person more than they help it.
+Over 300 full runs per hero at ascension 0, the simulated player reaches Act III in 49% of Knight runs, 47% of Wizard runs and 56% of Thief runs, and wins 33%, 32% and 35%. About two thirds of the runs that reach Act III finish it, close to the share of runs that get through Act II. Each material saves a few HP against the Author. The simulated player doesn't plan around Redaction, so the warning and Binder's Shears should help a person more than they help it.
 
 ## Hero strategies
 
