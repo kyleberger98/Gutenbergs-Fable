@@ -2,7 +2,7 @@
 
 Open index.html in a browser. No server, account, or installation required. Choose Begin a tale on the title screen to select a hero. The run saves in the browser after every stop, so Continue the tale on the title screen picks it up again. A fight in progress restarts from its first turn.
 
-A run crosses two acts of eight days each. Act I, the King’s Road, ends with Redwing, Queen of the Eyrie. Act II, the Crown Road, has older, meaner versions of the same beasts and ends with the Crown Eater. Between acts you recover half your missing HP.
+A run crosses two acts of eight days each. Act I, the King’s Road, ends with one of three bosses: Redwing, Queen of the Eyrie, the Black Knight or the Court Jester. Act II, the Crown Road, has older, meaner versions of the same beasts and ends with the Crown Eater or the False Saint. Each act rolls its boss once when its map is drawn, and the map shows the boss's emblem, name and a tactical hint from day one. Between acts you recover half your missing HP.
 
 Choose a gold-rimmed stop at the bottom and travel upward. Each row has three lanes until the boss. Straight roads preserve access to each lane, and random diagonal forks let you change course. Sites shuffle within each row. Day four always grants a relic.
 
@@ -36,6 +36,16 @@ A Risen Levy (20 HP, spear thrust 8) stands in front of a Bone Cantor (36 HP, al
 
 A Gutter Rat (10 HP, bite 4) guards the Rat King (64 HP), who cycles Call the Court, Sceptre 13 and Bite 9. A call shows the herald and brings one more rat, placed in front of the King, at most twice per fight and never past two live rats. When a call can't happen at the start of your turn, the King shows Swipe 7 instead and keeps it for that turn. When the King falls, any surviving rats flee: they leave the fight without counting as kills.
 
+### Bosses
+
+Each act picks one boss at random, with equal odds, and stores it on the map's final stop, so saves and reloads keep it. Runs saved before this change keep Redwing and the Crown Eater. The bestiary lists all five.
+
+- **The Black Knight** (Act I, 90 HP) alternates Raven Guard and Open Steel. Each guard turn starts with 10 armor and a bash for 6. Breaking all of that armor during the guard turn drops his next Open Steel from 22 to 12, and the preview under him changes at once. Armor that is still standing expires before Open Steel. Pierce and burn go around the armor, so they never break it. Damage that empties it does, including Cutpurse and Thousand Cuts.
+- **The Court Jester** (Act I, 82 HP) cycles Toss 8, Fool’s Wager 6 and Encore 15. On the wager turn his intent shows 15 (6 plus a 9 bonus), and a Last Laugh card is dealt after your normal draw. The draw leaves room for it. Last Laugh costs 1, deals 6 to the Jester and cancels the bonus, so the intent drops to 6. It stays in your hand through Calculated Gamble and Tumble, never triggers Cutpurse or Smoke Pouch, and isn't doubled by Echo or the Mirror of Echoes; those stay ready for your next card. It vanishes when played, at the end of the turn or on victory, and never reaches your deck, the merchant or a reward.
+- **The False Saint** (Act II, 118 HP) cycles Procession 15, Poisoned Grace 11 and Judgment 24. On the cup turn, each HP you actually restore during the fight adds 2 to her Poisoned Grace, up to +10. Healing at full HP adds nothing. The Thornheart cue shows the total, the attack can be blocked, and the penalty resets after she strikes. Healing after a victory, at abbeys, merchants or events, and between acts never counts.
+
+Each boss shows its combat cue from three-challengers.webp beside the intent, with a short name and the number for screen readers. Act rewards, recovery between acts, the ending and ascension unlocks work the same for every boss.
+
 ### Encounter relics
 
 Each elite adds its own relic to the usual elite relic choices while you don't own it. Neither appears in vaults, bosses or the merchant.
@@ -46,6 +56,8 @@ Each elite adds its own relic to the usual elite relic choices while you don't o
 ### Encounter balance
 
 The numbers in assets/expansion/crypt-court.md were a proposal for playtesting. In simulated fights both elites cost much less HP than the other elites in their act, so they were raised: Bone Cantor 32 to 36 HP with Chant 7 and Toll 10 (from 5 and 9); Risen Levy 18 to 20 HP with a thrust of 8 (from 7); Rat King 55 to 64 HP with Sceptre 13, Bite 9 and Swipe 7 (from 10, 7 and 6). Rats and the 9 HP raise are unchanged. The half-rate damage growth for group fights also makes the Guard Post a little gentler late in Act I.
+
+The False Saint's proposed Procession 13, Poisoned Grace 10 and Judgment 21 made her clearly easier than the Crown Eater in simulation, so she hits for 15, 11 and 24. The Black Knight and Court Jester keep the brief's numbers. The simulated player never plans guard breaks, so the Knight is a little harder for it than Redwing, and should be easier for a person.
 
 ## Hero strategies
 
@@ -71,7 +83,7 @@ The card and relic illustrations use row-major CSS sprite sheets. The original c
 
 ## Card art
 
-Use one legible action per miniature. Keep the flat profile, sparse brown pen lines and muted pigment of the manuscript drawings. Reserve lettering, energy costs and effects for HTML. Check grips, limbs, figure silhouettes and sheet edges at phone size before committing a new card. Run `python build.py` from this directory to export the standalone game one directory up. It also embeds the expansion images the game uses: the Guard Post, Crypt and Court fighters, combat.webp and crypt-court.webp.
+Use one legible action per miniature. Keep the flat profile, sparse brown pen lines and muted pigment of the manuscript drawings. Reserve lettering, energy costs and effects for HTML. Check grips, limbs, figure silhouettes and sheet edges at phone size before committing a new card. Run `python build.py` from this directory to export the standalone game one directory up. It also embeds the expansion images the game uses: the Guard Post, Crypt, Court and boss fighters, combat.webp, crypt-court.webp and three-challengers.webp.
 
 The 36 strategy cards use six sheets, assets/strategies1.webp to strategies6.webp, each 1536 × 1024 with a 3 × 2 grid read left to right, the same layout as marginalia.webp. The `plates` array in game.js lists which card sits in each cell. Replace a sheet with a new painting in the same layout to restyle its six cards without touching the code.
 
