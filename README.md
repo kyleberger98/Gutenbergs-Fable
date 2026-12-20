@@ -264,7 +264,7 @@ The brief's numbers are kept as base values. At those numbers with no day scalin
 
 In single encounters (120 per hero), the simulated player fought the Tournament until it finished or fell below half HP. It lost 15, 10 and 3 HP (Knight, Wizard, Thief), against 9, 10 and 4 for the ordinary day-5 duel, and came away with about 60 gold and its drafts instead of 15 gold and a card. It never died there. The hunt beasts cost 10 to 14, 6 to 8 and 3 to 4 HP, against 18, 17 and 11 for a Crown Road elite on the same days. The Gambler, played well, returns about 2.7 gold per visit; the exact figure comes from going through every possible order.
 
-Over 300 full runs per hero, a simulated player that ignores every alternative wins 37% of runs on average. One that takes every alternative without judgment wins about 32%. Most of that gap opens in Act I: the always-alternatives player reaches Act II about 6 points less often, after the Tournament's extra fights before the Act I boss and the wayside stories it skips for the Gambler. These encounters are meant to be situational, taken when the HP, gold or deck makes them worth it.
+Over 300 full runs per hero, a simulated player that ignores every alternative wins 37% of runs on average. One that takes every alternative without judgment wins about 33%. Most of that gap opens in Act I: the always-alternatives player reaches Act II about 6 points less often, after the Tournament's extra fights before the Act I boss and the wayside stories it skips for the Gambler. These encounters are meant to be situational, taken when the HP, gold or deck makes them worth it.
 
 ## Ascension
 
