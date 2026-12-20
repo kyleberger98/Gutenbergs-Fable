@@ -16,7 +16,7 @@ Choose a gold-rimmed stop at the bottom and travel upward. In Acts I and II each
 - At a vault, choose a run-long relic. Open Relics during combat to review your bonuses.
 - Play cards using energy. Block expires each turn. Burn triggers before the enemy attacks and then decays by one. The Holy Grail leaves the deck for the rest of the fight after use.
 
-The card book on the title and hero screens lists every card by hero and strategy with its strategy relics, the shared Bestiary cards, the keywords, all relics and the ascension levels.
+The Book of Deeds on the title screen keeps a cosmetic record across runs: nine seals, six hero outfits and a bestiary collection. The card book on the title and hero screens lists every card by hero and strategy with its strategy relics, the shared Bestiary cards, the keywords, all relics and the ascension levels.
 
 ## Fights with more than one enemy
 
@@ -266,6 +266,46 @@ In single encounters (120 per hero), the simulated player fought the Tournament 
 
 Over 300 full runs per hero, a simulated player that ignores every alternative wins 37% of runs on average. One that takes every alternative without judgment wins about 33%. Most of that gap opens in Act I: the always-alternatives player reaches Act II about 6 points less often, after the Tournament's extra fights before the Act I boss and the wayside stories it skips for the Gambler. These encounters are meant to be situational, taken when the HP, gold or deck makes them worth it.
 
+## The Book of Deeds
+
+The Book of Deeds is a cosmetic record kept in this browser, separate from the run save and the ascension unlocks. It never changes how a run plays. Open it from the title screen, or read-only from the map. It shows seals earned out of nine, outfits unlocked out of six, creatures seen and defeated, and the next milestone for each hero, with links to the wardrobe and the bestiary collection.
+
+### Outfits
+
+Each hero has two outfits. Clearing Act I with a hero unlocks the first at once, even if the run then ends in Act II. Defeating the Author with that hero unlocks the second.
+
+| Hero | Act I | Victory |
+| --- | --- | --- |
+| Knight | Swan Guard | Lion Regent |
+| Wizard | Grove Keeper | Sun Reader |
+| Thief | Fox of the Fens | Raven of Midnight |
+
+The wardrobe previews all three looks per hero, including the original, and shows the exact condition on locked ones. Unlocking never equips a look; wearing one is a choice made in the wardrobe, on the title screen, and it is remembered per hero. A run takes the look at its start, so Continue keeps it even if the wardrobe changes later. Older saves and unknown looks fall back to the original. Hero selection, combat and the run result all use the same picture. Only the picture changes: names, cards, traits, stats and animations stay the same.
+
+### Seals
+
+| Seal | How |
+| --- | --- |
+| Swan Guard, Grove Keeper, Fox of the Fens | Clear Act I as the Knight, the Wizard or the Thief |
+| Lion Regent, Sun Reader, Raven of Midnight | Defeat the Author as that hero |
+| Field Scholar | See 10 different creatures in fights |
+| Master of the Hunt | Defeat the Hartboar, the Moon Stag and the Cockatrice, across any runs |
+| Three Crowns | Win a run with each hero |
+
+Locked seals are muted and show their condition and progress, including which beasts or heroes remain. Seals are awarded when a fight ends, before any reward screen or save clear. When something new was earned, the act change and the run's result show it with one next goal; otherwise there is no panel. Nothing in combat is interrupted.
+
+An unlocked ascension of 1 or more is taken as a win with that hero from before the Book existed: it grants both of that hero's outfits and seals (and Three Crowns if all three qualify). Nothing else is inferred: no sightings, dates or bosses.
+
+### The bestiary collection
+
+The tactics guide is unchanged and still complete, and the map still shows each act's boss. The collection lists each of the 35 fighters once by its ID, including Act II's older beasts, summons, the Tournament's challengers, the hunt's beasts and Act III. Group names, map stops and shared pictures add nothing. Filters show All, Unseen, Seen and Defeated. An unseen entry shows a dark portrait. A seen one shows its name, act and tactic. A defeated one adds a field note.
+
+A creature is seen when it is in one of your fights, at the start or when summoned or raised. Browsing, the map's boss and the Tournament or hunt previews never count. It is defeated when damage kills it: attacks, burn, hero abilities, potions and Cleave all count. Rats that flee and imps that dissolve stay seen, and a Levy that rises and falls again counts once. Sightings and defeats are kept even when the run is lost. A fight replayed after a reload can't raise a total.
+
+### Storage
+
+The profile lives under its own key (`gutenbergs-fable-deeds`, version 1) as sets of IDs, earned seals and chosen looks. Writes are idempotent and nothing is ever removed by a death, an abandoned run or a lower ascension. If the stored profile can't be read, it is kept under `gutenbergs-fable-deeds-unreadable` and a fresh one starts. Unknown entries are ignored. If the browser won't store anything, the game still plays, keeps the Book in memory for that visit, and says so. There are no accounts or outside services.
+
 ## Ascension
 
 Win a run to open the next ascension level for that hero, up to 10. Each level adds one rule on top of every level below it: tougher elites and bosses, harder-hitting duel foes, smaller heals, less gold, higher prices and no rest between acts. Pick the level under the hero on the hero screen.
@@ -280,7 +320,7 @@ The card and relic illustrations use row-major CSS sprite sheets. The original c
 
 ## Card art
 
-Use one legible action per miniature. Keep the flat profile, sparse brown pen lines and muted pigment of the manuscript drawings. Reserve lettering, energy costs and effects for HTML. Check grips, limbs, figure silhouettes and sheet edges at phone size before committing a new card. Run `python build.py` from this directory to export the standalone game one directory up. It also embeds the expansion images the game uses: the Guard Post, Crypt, Court and boss fighters, combat.webp, crypt-court.webp, three-challengers.webp, hero-arts.webp (the ability tiles, one row per hero), manuscript.webp (the hero emblems in its top row), the Act III fighters with scriptorium-map.webp, scriptorium-scenes.webp and scriptorium-icons.webp, and the Printing House sheets press-cards.webp, press-notes.webp, press-scenes.webp and locations.webp, abbey-items.webp, abbey-scenes.webp and chronicle.webp for potions, curses and the two new stops, and fair-scenes.webp, fair-prizes.webp and the six fair and hunt fighters.
+Use one legible action per miniature. Keep the flat profile, sparse brown pen lines and muted pigment of the manuscript drawings. Reserve lettering, energy costs and effects for HTML. Check grips, limbs, figure silhouettes and sheet edges at phone size before committing a new card. Run `python build.py` from this directory to export the standalone game one directory up. It also embeds the expansion images the game uses: the Guard Post, Crypt, Court and boss fighters, combat.webp, crypt-court.webp, three-challengers.webp, hero-arts.webp (the ability tiles, one row per hero), manuscript.webp (the hero emblems in its top row), the Act III fighters with scriptorium-map.webp, scriptorium-scenes.webp and scriptorium-icons.webp, and the Printing House sheets press-cards.webp, press-notes.webp, press-scenes.webp and locations.webp, abbey-items.webp, abbey-scenes.webp and chronicle.webp for potions, curses and the two new stops, fair-scenes.webp, fair-prizes.webp and the six fair and hunt fighters, and honours.webp, chronicle-scenes.webp and the six hero outfits for the Book of Deeds.
 
 The 36 strategy cards use six sheets, assets/strategies1.webp to strategies6.webp, each 1536 × 1024 with a 3 × 2 grid read left to right, the same layout as marginalia.webp. The `plates` array in game.js lists which card sits in each cell. Replace a sheet with a new painting in the same layout to restyle its six cards without touching the code.
 

@@ -302,6 +302,7 @@ function chooseIntent(e){
 }
 // An enemy fell to damage (not flight). Rings the Passing Bell, starts or cancels the raise, scatters the court or the imps.
 function onFall(e){
+  slay(e.id)
   if(has('bell')&&!bellRung){bellRung=true;block+=5;fallNote=' The Passing Bell rings: +5 block.'}
   if(e.o.corpse&&raise==='none'&&foes.some(f=>f.o.raiser&&f.hp>0))raise='pending'
   if(e.o.raiser&&(raise==='pending'||raise==='due'))raise='used'
@@ -316,7 +317,7 @@ function damageFoe(e,n){
 function bestiary(){
  const row=(id,rank)=>{const [name,,,tip,o={}]=beasts[id];return `<div class="relic beast ${o.elder?'elder':''}"><img src="assets/${artOf(id)}.webp" alt=""><div><b>${name}</b> · ${rank}<br>${tip}</div></div>`}
  // Act III lists only its own fighters; its first two days reuse the Crown Road's.
- show('<h2>Bestiary</h2>'+acts.map(a=>'<h3>Act '+a.numeral+': '+a.name+'</h3>'+(a.note?'<p>'+a.note+'</p>':'')+(a.shown||[...a.battle,...a.elite,...a.bosses]).map(id=>{
+ show('<h2>Bestiary</h2><p>The full tactics guide. <button data-action="collection" data-index="0">Your collection</button></p>'+acts.map(a=>'<h3>Act '+a.numeral+': '+a.name+'</h3>'+(a.note?'<p>'+a.note+'</p>':'')+(a.shown||[...a.battle,...a.elite,...a.bosses]).map(id=>{
    const rank=a.shown&&a.bosses.includes(id)?'The final boss':a.bosses.includes(id)?'Boss, one per run':id===a.midboss?'Elite, on every road on day 3':id==='imp'?'Painted by the Mad Illuminator':a.elite.includes(id)?'Elite':'Duel',g=groups[id]
    if(!g)return row(id,rank)
    return (g.map?`<div class="relic beast"><span class="art crypt-map" style="background-position:${g.map}" aria-hidden="true"></span><div><b>${g.name}</b> · ${rank}<br>${g.tip}</div></div>`:'')+g.members.map(m=>row(m,rank+', '+g.name)).join('')
@@ -466,6 +467,8 @@ const bottles={
 }
 // The belt: two slots kept with the run. sipped: a potion was used this player turn.
 let belt=[null,null],sipped=false
+// The run's look (snapshotted at its start) and the seals it began with, for the Book of Deeds panels.
+let look='base',sealsAtStart=[],sealsShown=[]
 // Per-fight trophy state, and draws made while a card resolves (casting) for the Cockatrice and the Eye Feather.
 let tuskSpent=false,eyeSpent=false,cardDraws=0,casting=false,drawsBefore=0
 // Cursed Abbey relic numbers in one place: Courier's Spur turns, Silver Supper healing, Watchful Codex turns.
@@ -522,12 +525,13 @@ function menu(){
   phase='menu'
   main.innerHTML='<small>The Dragon Chronicle</small><h1>Choose your champion</h1><p>Follow the King’s Road and reclaim the royal manuscript.'+(saved()?' Starting a new tale replaces the one in progress.':'')+'</p><div class="grid">'+heroes.map(([name,max,color,trait,desc],i)=>{
     const top=unlocked(i),lvl=Math.min(chosenAsc(i),top)
-    return `<div class="pick"><button class="hero paper" style="--color:${color}" data-action="start" data-index="${i}"><span class="portrait"><img src="assets/${name.toLowerCase()}.webp" alt=""></span><h2>${name}</h2><small>${trait} · ${max} HP</small><span>${desc}</span><em class="ways">${heroes[i][7].map(s=>s[1]).join(' · ')}</em><span class="hero-art"><span class="hero-emblem" style="background-position:${heroArts[i].col} 0%" aria-hidden="true"></span><span><b>${heroArts[i].name}</b><br>${heroArts[i].hint}</span></span></button>`+
+    return `<div class="pick"><button class="hero paper" style="--color:${color}" data-action="start" data-index="${i}"><span class="portrait"><img src="assets/${heroArt(i,chosenLook(i))}.webp" alt=""></span><h2>${name}</h2><small>${trait} · ${max} HP</small><span>${desc}</span><em class="ways">${heroes[i][7].map(s=>s[1]).join(' · ')}</em><span class="hero-art"><span class="hero-emblem" style="background-position:${heroArts[i].col} 0%" aria-hidden="true"></span><span><b>${heroArts[i].name}</b><br>${heroArts[i].hint}</span></span></button>`+
     (top?`<div class="ascend"><button data-action="ascdown" data-index="${i}" ${lvl?'':'disabled'} aria-label="Lower ascension">◀</button><span>Ascension ${lvl}</span><button data-action="ascup" data-index="${i}" ${lvl<top?'':'disabled'} aria-label="Raise ascension">▶</button></div><p class="asctext">${lvl?ascensions[lvl-1]+(lvl>1?' Plus every lower level.':''):'No ascension. Win at the highest level you have unlocked to climb.'}</p>`:'')+'</div>'}).join('')+'</div><button class="action" data-action="archive">Browse cards &amp; relics</button>'
 }
 function start(i){
   heroIndex=i;hero=heroes[i];asc=Math.min(chosenAsc(i),unlocked(i))
   maxHP=hero[1]-(asc>=5?5:0);hp=maxHP;stage=battles=0;owned=[i];gold=99;act=1;removeCost=75;seen=[];belt=[null,null]
+ look=chosenLook(i);sealsAtStart=profile().seals.slice();sealsShown=[]
   road=generate();trail=[];node=null
   deck=['cut','cut','cut','cut','guard','guard','guard',hero[5],hero[5],hero[6]]
   chart()
@@ -564,6 +568,7 @@ function fight(){
   scaling={scale:set?0:node.r+(acts[act-1].lift||0),bump:[asc>=2?1:0,asc>=7?2:0,asc>=10?3:0][stage],tough:[1,asc>=1?1.15:1,asc>=3?1.15:1][stage],many:members.length>1}
   uidNext=0;raise='none';bellRung=false;fallNote='';graceOpen=false;freshArts();freshRedact();inked=new Set();stung=new Set();stingNote='';sipped=false;tuskSpent=false;eyeSpent=false;cardDraws=0;casting=false
   foes=members.map(id=>makeFoe(id,true))
+  for(const e of foes)sight(e.id)
   // The day-4 material only counts in the final battle. It is read from the stop visited on the map.
   material=act===acts.length&&stage===2&&(trail.find(n=>n.material)||{}).material||null;matSpent=false;shorn=0
   if(material==='ink'){foes[0].burn+=6;matSpent=true}
@@ -865,13 +870,13 @@ async function endTurn(){
     let extra=''
     if(move==='raise'){
       const body=foes.find(f=>f.o.corpse&&f.hp<=0)
-      if(body&&raise==='due'){const risen=makeFoe(body.id,false);risen.hp=9;risen.fresh=true;foes[foes.indexOf(body)]=risen;extra=' The Levy rises at 9 HP.'}
+      if(body&&raise==='due'){const risen=makeFoe(body.id,false);sight(risen.id);risen.hp=9;risen.fresh=true;foes[foes.indexOf(body)]=risen;extra=' The Levy rises at 9 HP.'}
       raise='used'
     }
     if(e.o.author&&label==='Redaction'&&redact.state==='held'){redact.state='sealed';redact.until=turn+2;extra=' '+cd(redact.card).n+' is sealed until the Author’s next turn ends.'}
     if(move==='summon'){
       const k=e.o.calls
-      if(e.called<k.total&&liveMinions()<k.live){const m=makeFoe(k.minion,false);m.fresh=true;foes.splice(foes.indexOf(e),0,m);e.called++;extra=k.arrive}
+      if(e.called<k.total&&liveMinions()<k.live){const m=makeFoe(k.minion,false);sight(m.id);m.fresh=true;foes.splice(foes.indexOf(e),0,m);e.called++;extra=k.arrive}
     }
     fx={uid:e.uid,swing}
     await resolveMove(move,loss,e.armor,drain,0,true)
@@ -970,7 +975,7 @@ function render(){
   const doomed=alive().filter(burnsOut).map(e=>e.name)
   const forecast=team?`<div class="forecast">Enemies will deal ${incoming}${block&&incoming?` · your block stops ${Math.min(block,incoming)}`:''} · you take ${through}${doomed.length?` · burn will finish ${doomed.join(' and ')}`:''}</div>`:''
   main.innerHTML=`${bar()}
-  <section class="arena paper row ${team?'team':''}">${unit(hero[0],hero[0].toLowerCase(),hp,maxHP,block+' block',mine)}<div class="foes">${foes.map(foeUnit).join('')}</div></section>
+  <section class="arena paper row ${team?'team':''}">${unit(hero[0],heroArt(heroIndex,look),hp,maxHP,block+' block',mine)}<div class="foes">${foes.map(foeUnit).join('')}</div></section>
   <div class="art-row">${artControl()}${beltControl()}</div>${forecast}<div class="row"><strong>${energy}/${turnEnergy} energy</strong><span>Turn ${turn} · Draw ${pile.length} · Discard ${discard.length}</span><button class="action" data-action="end">End turn</button></div>
   <div id="log" aria-live="polite">${log}</div><div class="hand">${sealedCard()}${hand.map((id,i)=>card(id,i,'play',i===redact.at?`<span class="redact">${scrip('50% 50%')}Play this now or lose it for one turn.</span>`:'')).join('')||(redact.state?'':'End your turn to draw more cards.')}</div>`
 }
@@ -989,6 +994,10 @@ const purse=n=>Math.round(n*(asc>=6?.75:1))
 function win(){
   graceOpen=false;hand=hand.filter(id=>id!=='laugh');freshRedact()
   battles++
+  // The Book of Deeds: an Act I boss clears Act I for this hero, the Author wins the run. Seals are awarded now.
+  if(stage===2&&act===1)note('act1',heroIndex)
+  if(stage===2&&act===acts.length)note('won',heroIndex)
+  earn()
   if(has(5))heal(4)
   if(node.took==='alt'&&node.alt==='tournament')return boutWon()
   if(node.took==='alt'&&node.hunt)return huntDone()
@@ -1009,9 +1018,9 @@ function rewards(){
 // The run ends once: victory and the next ascension come only from the Author.
 function finish(won){
   if(phase==='finished')return
-  phase='finished';clearSave();freshRedact()
+  phase='finished';earn();clearSave();freshRedact()
   if(won)unlock(heroIndex,asc+1)
-  main.innerHTML=`<small>❦ Gutenberg’s Fable ❦</small><h1>${won?'The manuscript is yours':'Your tale ends here'}</h1>${won?page('100% 100%')+'<p><i>The hare takes the quill. For once, the last line is yours.</i></p>':`<img style="height:30vh" src="assets/${artOf((foes.find(e=>e.hp>0)||foes[0]||{id:'dragon'}).id)}.webp" alt="">`}<p>${hero[0]}${asc?' · Ascension '+asc:''} · Act ${acts[act-1].numeral} · ${battles} victor${battles===1?'y':'ies'} · ${owned.length} relic${owned.length===1?'':'s'}</p>${won&&asc<10?`<p>Ascension ${asc+1} is now open for the ${hero[0]}.</p>`:''}<button class="action" data-action="menu">Begin another tale</button>`
+  main.innerHTML=`<small>❦ Gutenberg’s Fable ❦</small><h1>${won?'The manuscript is yours':'Your tale ends here'}</h1>${won?page('100% 100%')+'<p><i>The hare takes the quill. For once, the last line is yours.</i></p>':`<img style="height:30vh" src="assets/${artOf((foes.find(e=>e.hp>0)||foes[0]||{id:'dragon'}).id)}.webp" alt="">`}<p class="result-line"><img class="result-hero" src="assets/${heroArt(heroIndex,look)}.webp" alt="The ${hero[0]}">${hero[0]}${asc?' · Ascension '+asc:''} · Act ${acts[act-1].numeral} · ${battles} victor${battles===1?'y':'ies'} · ${owned.length} relic${owned.length===1?'':'s'}</p>${won&&asc<10?`<p>Ascension ${asc+1} is now open for the ${hero[0]}.</p>`:''}${honours(true,!won)}<button class="action" data-action="menu">Begin another tale</button>`
 }
 
 // Each relic: name, rules, owner (hero index, -1 shared), strategy, key. Relics 0-8 follow relics.webp.
@@ -1217,7 +1226,7 @@ function chart(){
  `</div><aside><small>Act ${a.numeral} · Day ${trail.length+1} of ${road.length}${asc?' · Ascension '+asc:''}</small><h2>${a.name}</h2><p>Travel upward. Choose a gold-rimmed stop.</p>`+
  `<div class="bossahead">${landmark('boss',bossOf())}<span><small>Waiting at the end of the road</small><b>${beasts[bossOf()][0]}</b><br>${(beasts[bossOf()][4]||{}).hint||''}</span></div>`+
  open.slice().sort((a,b)=>a.x-b.x).map(n=>`<button class="route" data-action="visit" data-index="${n.c}">${landmark(n.type,n.enemy||n.material)}<span><b>${sites[n.type][1]} · ${road[n.r].length===1?'Center':['Left','Center','Right'][n.c]}</b><br>${n.material?placeName(n)+' · '+materials[n.material][2]:n.enemy?placeName(n)+' · '+sites[n.type][2]:sites[n.type][2]}${altOf(n)?`<br><i>or ${altName(n)}: ${altOf(n)==='hunt'?'its trophy and 30 gold':fairs[altOf(n)].text}</i>`:''}</span></button>`).join('')+
- '<div class="legend">'+Object.keys(sites).filter(type=>points.some(n=>n.type===type)).map(type=>`<span>${landmark(type)}${sites[type][1]}</span>`).join('')+Object.keys(fairs).filter(k=>points.some(n=>k==='hunt'?n.hunt:n.alt===k)).map(k=>`<span>${fairBadge(k,'key')}${fairs[k].name}</span>`).join('')+'</div><button class="action" data-action="bestiary">Bestiary</button></aside></section>'
+ '<div class="legend">'+Object.keys(sites).filter(type=>points.some(n=>n.type===type)).map(type=>`<span>${landmark(type)}${sites[type][1]}</span>`).join('')+Object.keys(fairs).filter(k=>points.some(n=>k==='hunt'?n.hunt:n.alt===k)).map(k=>`<span>${fairBadge(k,'key')}${fairs[k].name}</span>`).join('')+'</div><div class="choices"><button class="action" data-action="bestiary">Bestiary</button><button data-action="deeds" data-index="1">Book of Deeds</button></div></aside></section>'
  window.scrollTo(0,0)
 }
 function visit(c){
@@ -1338,8 +1347,8 @@ function nextAct(){
  phase='act';act++
  const mended=asc>=9?0:Math.ceil((maxHP-hp)/2)
  hp+=mended;road=generate();trail=[];node=null;save('map')
- if(act===3)return main.innerHTML=bar()+page('0% 0%')+`<small>Act III</small><h1>${acts[2].name}</h1><p>${fallen} has fallen. The door at the end of the Crown Road opens onto a staircase. On the desk above, someone has already written how you die.${mended?` You rest on the stair and recover ${mended} HP.`:''}</p><button class="action" data-action="onward">Climb the stair</button>`
- main.innerHTML=bar()+scene('victory')+`<small>Act II</small><h1>${acts[1].name}</h1><p>${fallen} has fallen and the Crown Road lies open. ${beasts[bossOf()][0]} waits at its end, and the beasts on the way are older and meaner.${mended?` You rest at the road’s edge and recover ${mended} HP.`:''}</p><button class="action" data-action="onward">Take the road</button>`
+ if(act===3)return main.innerHTML=bar()+page('0% 0%')+honours(false,false)+`<small>Act III</small><h1>${acts[2].name}</h1><p>${fallen} has fallen. The door at the end of the Crown Road opens onto a staircase. On the desk above, someone has already written how you die.${mended?` You rest on the stair and recover ${mended} HP.`:''}</p><button class="action" data-action="onward">Climb the stair</button>`
+ main.innerHTML=bar()+scene('victory')+honours(false,false)+`<small>Act II</small><h1>${acts[1].name}</h1><p>${fallen} has fallen and the Crown Road lies open. ${beasts[bossOf()][0]} waits at its end, and the beasts on the way are older and meaner.${mended?` You rest at the road’s edge and recover ${mended} HP.`:''}</p><button class="action" data-action="onward">Take the road</button>`
 }
 
 // The Printing House: one job per visit, previewed before paying. Not a merchant, so the Crown Key doesn't apply.
@@ -1766,7 +1775,7 @@ const SAVE='gutenbergs-fable-run',ASC='gutenbergs-fable-ascension'
 const store={get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},drop:k=>{try{localStorage.removeItem(k)}catch(e){}}}
 function save(screen){
  if(!hero)return
- store.set(SAVE,{v:1,screen,heroIndex,deck,hp,maxHP,gold,owned,act,battles,asc,removeCost,seen,stage,belt,
+ store.set(SAVE,{v:1,screen,heroIndex,deck,hp,maxHP,gold,owned,act,battles,asc,removeCost,seen,stage,belt,look,sealsAtStart,sealsShown,
   road:road.map(row=>row.map(({next,...n})=>({...n,next:next.map(m=>m.c)}))),trail:trail.map(n=>[n.r,n.c])})
 }
 const saved=()=>!!store.get(SAVE)
@@ -1778,6 +1787,9 @@ function resume(){
  hero=heroes[heroIndex]
  // Saves from before the belt existed start with two empty slots.
  belt=Array.isArray(s.belt)&&s.belt.length===2?s.belt.map(k=>bottles[k]?k:null):[null,null]
+ // Older saves and unknown looks fall back to the hero's own picture.
+ look=s.look==='base'||looks[heroIndex].some(l=>l[0]===s.look)?s.look:'base'
+ sealsAtStart=Array.isArray(s.sealsAtStart)?s.sealsAtStart:profile().seals.slice();sealsShown=Array.isArray(s.sealsShown)?s.sealsShown:[]
  road=s.road.map(row=>row.map(n=>({...n})))
  road.forEach((row,r)=>row.forEach(n=>n.next=n.next.map(c=>road[r+1].find(m=>m.c===c))))
  trail=s.trail.map(([r,c])=>road[r].find(n=>n.c===c))
@@ -1802,6 +1814,138 @@ const ascensions=[
 ]
 const unlocked=h=>(store.get(ASC)||{})[h]||0
 const chosenAsc=h=>((store.get(ASC)||{}).pick||{})[h]||0
+// The Book of Deeds: a cosmetic record kept in this browser, apart from the run save and the ascension unlocks.
+// Profile v1: enemy IDs seen and defeated, heroes that cleared Act I or beat the Author, earned seals, chosen looks.
+// It never changes how a run plays. Writes are idempotent; when storage fails it lives in memory for this visit.
+const DEEDS='gutenbergs-fable-deeds'
+// Each hero's two outfits: ID, name, picture. The first unlocks with an Act I clear, the second with the Author.
+const looks=[[['swan','Swan Guard','expansion/knight-swan'],['lion','Lion Regent','expansion/knight-lion']],
+ [['grove','Grove Keeper','expansion/wizard-grove'],['sun','Sun Reader','expansion/wizard-sun']],
+ [['fox','Fox of the Fens','expansion/thief-fox'],['raven','Raven of Midnight','expansion/thief-raven']]]
+// The nine seals in honours.webp, read across each row.
+const seals=[['swan','Swan Guard','0% 0%'],['grove','Grove Keeper','50% 0%'],['fox','Fox of the Fens','100% 0%'],
+ ['lion','Lion Regent','0% 50%'],['sun','Sun Reader','50% 50%'],['raven','Raven of Midnight','100% 50%'],
+ ['scholar','Field Scholar','0% 100%'],['hunt','Master of the Hunt','50% 100%'],['crowns','Three Crowns','100% 100%']]
+const quarries=['hartboar','moonstag','cockatrice'],SCHOLAR=10
+let deeds=null,deedsKept=true
+const blankDeeds=()=>({v:1,seen:[],defeated:[],act1:[],won:[],seals:[],looks:{}})
+// Keeps only what this version understands; anything else in the stored profile is ignored, not deleted.
+function cleanDeeds(p){
+ const d=blankDeeds(),ids=a=>Array.isArray(a)?[...new Set(a.filter(x=>typeof x==='string'&&beasts[x]))]:[],heroesOf=a=>Array.isArray(a)?[...new Set(a.filter(h=>h===0||h===1||h===2))]:[]
+ d.seen=ids(p.seen);d.defeated=ids(p.defeated);d.act1=heroesOf(p.act1);d.won=heroesOf(p.won)
+ d.seals=Array.isArray(p.seals)?[...new Set(p.seals.filter(x=>seals.some(z=>z[0]===x)))]:[]
+ for(const h of [0,1,2]){const k=p.looks&&p.looks[h];if(k==='base'||looks[h].some(l=>l[0]===k))d.looks[h]=k}
+ for(const x of d.defeated)if(!d.seen.includes(x))d.seen.push(x)
+ return d
+}
+function profile(){
+ if(deeds)return deeds
+ let raw=null
+ try{raw=localStorage.getItem(DEEDS);localStorage.setItem(DEEDS+'-check','1');localStorage.removeItem(DEEDS+'-check');deedsKept=true}catch(e){deedsKept=false}
+ deeds=blankDeeds()
+ if(raw){
+  try{const p=JSON.parse(raw);if(!p||typeof p!=='object')throw 0;deeds=cleanDeeds(p)}
+  // An unreadable profile is set aside under its own key rather than thrown away.
+  catch(e){try{localStorage.setItem(DEEDS+'-unreadable',raw)}catch(e2){}}
+ }
+ // Wins from before the Book: an unlocked ascension of 1 or more means that hero beat the final boss.
+ for(const h of [0,1,2])if(unlocked(h)>=1){note('act1',h);note('won',h)}
+ earn()
+ return deeds
+}
+function keepDeeds(){if(!deedsKept)return;try{localStorage.setItem(DEEDS,JSON.stringify(deeds))}catch(e){deedsKept=false}}
+function note(key,v){const d=profile();if(d[key].includes(v))return false;d[key].push(v);keepDeeds();return true}
+// Sightings come from fights only: a foe present at the start or summoned or raised during it. Never from previews.
+const sight=id=>beasts[id]&&note('seen',id)
+const slay=id=>{if(!beasts[id])return;sight(id);note('defeated',id)}
+function sealDone(k){
+ const d=profile(),i=['swan','grove','fox'].indexOf(k),j=['lion','sun','raven'].indexOf(k)
+ if(i>=0)return d.act1.includes(i)
+ if(j>=0)return d.won.includes(j)
+ if(k==='scholar')return d.seen.length>=SCHOLAR
+ if(k==='hunt')return quarries.every(x=>d.defeated.includes(x))
+ if(k==='crowns')return [0,1,2].every(h=>d.won.includes(h))
+}
+// Awards every seal now earned and returns the new ones. Called at fight outcomes, before rewards or a save clear.
+function earn(){const d=profile(),fresh=seals.map(z=>z[0]).filter(k=>!d.seals.includes(k)&&sealDone(k));if(fresh.length){d.seals.push(...fresh);keepDeeds()}return fresh}
+function sealHow(k){
+ const d=profile(),i=['swan','grove','fox'].indexOf(k),j=['lion','sun','raven'].indexOf(k)
+ if(i>=0)return `Clear Act I as the ${heroes[i][0]}.`
+ if(j>=0)return `Defeat the Author as the ${heroes[j][0]}.`
+ if(k==='scholar')return `See ${SCHOLAR} different creatures in fights: ${Math.min(SCHOLAR,d.seen.length)} of ${SCHOLAR}.`
+ if(k==='hunt'){const left=quarries.filter(x=>!d.defeated.includes(x));return `Defeat the Hartboar, the Moon Stag and the Cockatrice.${left.length&&left.length<3?' Still to hunt: '+left.map(x=>beasts[x][0]).join(', ')+'.':''}`}
+ if(k==='crowns'){const left=[0,1,2].filter(h=>!d.won.includes(h));return `Win a run with each hero.${left.length&&left.length<3?' Still to win: '+left.map(h=>heroes[h][0]).join(', ')+'.':''}`}
+}
+// A look is worn only when chosen in the wardrobe and unlocked. 'base' is the hero's own picture.
+const lookOpen=(h,k)=>k==='base'||(k===looks[h][0][0]&&profile().act1.includes(h))||(k===looks[h][1][0]&&profile().won.includes(h))
+const chosenLook=h=>{const k=profile().looks[h];return k&&lookOpen(h,k)?k:'base'}
+const heroArt=(h,k)=>{const l=looks[h].find(x=>x[0]===k);return l?l[2]:heroes[h][0].toLowerCase()}
+// The next thing to aim for: this hero's outfits first, then the shared seals.
+function nextGoal(h){
+ const d=profile()
+ if(!d.act1.includes(h))return `Clear Act I as the ${heroes[h][0]} to unlock ${looks[h][0][1]}.`
+ if(!d.won.includes(h))return `Defeat the Author as the ${heroes[h][0]} to unlock ${looks[h][1][1]}.`
+ for(const k of ['scholar','hunt','crowns'])if(!d.seals.includes(k))return `${seals.find(z=>z[0]===k)[1]}: ${sealHow(k)}`
+ return 'Every seal in the Book is yours.'
+}
+const sealTile=k=>{const [,name,cell]=seals.find(z=>z[0]===k),got=profile().seals.includes(k);return `<div class="seal-entry ${got?'got':'locked'}"><span class="seal-art" style="background-position:${cell}" aria-hidden="true"></span><div><b>${name}</b> · ${got?'Earned':'Locked'}<br><span class="how">${sealHow(k)}</span></div></div>`}
+const deedsScene=cell=>`<div class="vignette deeds" aria-hidden="true" style="background-position:${cell}"></div>`
+// New seals: at an act change those not shown yet; at the run's end all from this run. Nothing new, no panel.
+function honours(all,withScene){
+ const fresh=profile().seals.filter(k=>!sealsAtStart.includes(k)&&(all||!sealsShown.includes(k)))
+ if(!fresh.length)return ''
+ for(const k of fresh)if(!sealsShown.includes(k))sealsShown.push(k)
+ return `<section class="honours" aria-label="New in the Book of Deeds">${withScene?deedsScene('0 100%'):''}<h2>New in the Book of Deeds</h2><div class="seals">${fresh.map(sealTile).join('')}</div><p><b>Next:</b> ${nextGoal(heroIndex)}</p></section>`
+}
+// The Book itself. From the map it is read-only: a run keeps the look it started with.
+function deedsBook(read){
+ const d=profile(),outfits=[0,1,2].reduce((a,h)=>a+(d.act1.includes(h)?1:0)+(d.won.includes(h)?1:0),0)
+ show(`<h2>The Book of Deeds</h2><p><i>The owl keeps every tale, even the ones that ended badly.</i></p><p class="deeds-sum"><b>${d.seals.length} of 9</b> seals · <b>${outfits} of 6</b> outfits · <b>${d.seen.length} of ${collection.length}</b> creatures seen · ${d.defeated.length} defeated</p>`+
+  `<p class="deeds-local">${deedsKept?'Kept in this browser only.':'This browser isn’t saving the Book right now, so progress lasts only until you close the page.'}</p>`+
+  `<div class="deeds-next">${[0,1,2].map(h=>`<p><b>${heroes[h][0]}:</b> ${nextGoal(h)}</p>`).join('')}</div>`+
+  `<div class="choices"><button class="action" data-action="wardrobe" data-index="${read?1:0}">Wardrobe</button><button class="action" data-action="collection" data-index="${read?1:0}">Bestiary collection</button></div>`+
+  `<div class="seals">${seals.map(z=>sealTile(z[0])).join('')}</div>`)
+}
+function wardrobe(read){
+ show(deedsScene('100% 100%')+`<h2>Wardrobe</h2><p>A look changes only the picture: cards, traits and stats stay the same. A run keeps the look it started with.</p>`+[0,1,2].map(h=>`<h3>${heroes[h][0]}</h3><div class="looks">`+
+  [['base','Original',heroes[h][0].toLowerCase()],...looks[h]].map(([k,name,pic],i)=>{const open=lookOpen(h,k),worn=chosenLook(h)===k
+   const how=i===1?`Clear Act I as the ${heroes[h][0]}.`:`Defeat the Author as the ${heroes[h][0]}.`
+   return `<div class="look ${open?'':'locked'} ${worn?'worn':''}"><img src="assets/${pic}.webp" alt="The ${heroes[h][0]}: ${name}"><b>${name}</b>`+
+    (!open?`<span class="how">Locked. ${how}</span>`:worn?'<span class="state">Wearing</span>':read?'<span class="state">Unlocked</span>':`<button class="action" data-action="wear" data-index="${h*3+i}">Wear ${name}</button>`)+'</div>'}).join('')+'</div>').join('')+
+  (read?'<p><i>Change looks from the title screen.</i></p>':'')+`<button data-action="deeds" data-index="${read?1:0}">Back to the Book</button>`)
+}
+// Wearing a look is an explicit choice, outside a run.
+function wear(code){
+ const h=Math.floor(code/3),i=code%3,k=i===0?'base':looks[h][i-1][0]
+ if(!['title','menu','finished'].includes(phase)||!lookOpen(h,k))return
+ profile().looks[h]=k;keepDeeds();wardrobe(false)
+ if(phase==='menu')menu()
+}
+// The collection: every reachable fighter once, by its stable ID. Group names, map stops and shared art add nothing.
+const collection=[...['wolf','hare','boar','goose','pavise','archer','axeman','snail','bishop','levy','cantor','redwing','blackknight','jester','squire','chequer','peacock'].map(id=>[id,'Act I']),
+ ...['wolf2','hare2','boar2','goose2','axeman2','snail2','bishop2','griffin2','rat','ratking','dragon','saint','hartboar','moonstag','cockatrice'].map(id=>[id,'Act II']),
+ ...['illuminator','imp','author'].map(id=>[id,'Act III'])]
+const fieldNotes={wolf:'Burrs in its coat from every hedge on the road.',hare:'He reloaded like a clerk, slowly and with great care.',boar:'The ground it pawed is still churned up.',goose:'It hissed at us long after it lost.',
+ pavise:'The shield had more dents than the guard did.',archer:'Its last arrow is still in the fence post.',axeman:'A good axe, notched three times.',snail:'We counted the rings on its shell. It was older than the road.',
+ bishop:'He tithed everything but his own hide.',levy:'The second time he fell, the bell kept quiet.',cantor:'The last note it sang was flat.',redwing:'One red feather drifted down long after the fight.',
+ blackknight:'Under the raven shield, the armor was only paint.',jester:'He laughed last, then stopped.',squire:'He bowed before the first round and after the last.',chequer:'The chequers were painted on. The dents were real.',
+ peacock:'Two tail feathers short of a full display.',wolf2:'It howled at the Crown Road as if it owned it.',hare2:'Even his reload sounded like an order.',boar2:'We heard its charge before we saw it.',
+ goose2:'Its ribbon outranked ours.',axeman2:'He never once looked at the block.',snail2:'The shell held. The snail did not.',bishop2:'His collection plate came back full.',
+ griffin2:'Its nest was woven from other people’s banners.',rat:'Loyal to the end, or close to it.',ratking:'His crown was a thimble, bent to fit.',dragon:'It had swallowed three crowns. We counted.',
+ saint:'The cup was empty. It always had been.',hartboar:'Its antlers were caught in a bramble before we ever reached it.',moonstag:'The moon on its brow went dark at the end.',cockatrice:'Its glare never quite reached the page.',
+ illuminator:'His brush still dripped green.',imp:'Somewhere, a brush is missing a bristle.',author:'The last page was blank when we found it.'}
+let shelf='all'
+function bookOfBeasts(read){
+ const d=profile(),state=id=>d.defeated.includes(id)?'defeated':d.seen.includes(id)?'seen':'unseen'
+ const list=collection.filter(([id])=>shelf==='all'||(shelf==='seen'?state(id)!=='unseen':state(id)===shelf))
+ const tab=(k,label)=>`<button data-action="shelf" data-index="${['all','unseen','seen','defeated'].indexOf(k)*2+(read?1:0)}" aria-pressed="${shelf===k}">${label}</button>`
+ show((d.seen.length?deedsScene('100% 0'):deedsScene('0 0'))+`<h2>Bestiary collection</h2><p><b>${d.seen.length} of ${collection.length}</b> seen · <b>${d.defeated.length}</b> defeated. A creature counts once it has been in one of your fights. ${deedsKept?'Kept in this browser only.':'Not being saved in this browser.'}</p>`+
+  `<div class="choices shelf" role="group" aria-label="Show">${tab('all','All')}${tab('unseen','Unseen')}${tab('seen','Seen')}${tab('defeated','Defeated')}</div>`+
+  (d.seen.length?'':'<p><i>No tracks yet. Every creature you meet in a fight will be written here.</i></p>')+
+  list.map(([id,a])=>{const st=state(id),[name,,,tip]=beasts[id]
+   return `<div class="relic beast collect ${st}"><img src="assets/${artOf(id)}.webp" alt=""><div><b>${st==='unseen'?'Not yet seen':name}</b> · ${a} · ${st==='defeated'?'Defeated':st==='seen'?'Seen':'Unseen'}${st==='unseen'?'':'<br>'+tip}${st==='defeated'?`<br><i>${fieldNotes[id]}</i>`:''}</div></div>`}).join('')+
+  `<div class="choices"><button data-action="bestiary">Tactics guide</button><button data-action="deeds" data-index="${read?1:0}">Back to the Book</button></div>`)
+}
 function unlock(h,level){const a=store.get(ASC)||{};a[h]=Math.max(a[h]||0,Math.min(10,level));store.set(ASC,a)}
 function pickAsc(h,step){const a=store.get(ASC)||{};a.pick=a.pick||{};a.pick[h]=Math.max(0,Math.min(unlocked(h),chosenAsc(h)+step));store.set(ASC,a);menu()}
 
@@ -1811,6 +1955,8 @@ const actions = new Map(Object.entries({
   pick: picked, target: aimAt, end: endTurn, arts: openArts, useart: useArt, deck: inspect, buyrelic: buyRelic, erasebuy: eraseBuy,
   pickskip: () => { if (phase==='pick') { phase='busy'; picking.back() } },
   leave: () => ['shop','press','alchemist','cursed'].includes(phase) && chart(),
+  deeds: r => deedsBook(r===1||!['title','menu','finished'].includes(phase)), wardrobe: r => wardrobe(r===1||!['title','menu','finished'].includes(phase)), wear,
+  collection: r => bookOfBeasts(r===1), shelf: c => {shelf=['all','unseen','seen','defeated'][c>>1];bookOfBeasts(c%2===1)},
   forkgo: forkGo, forkback: () => phase==='fork' && chart(), bout: startBout, purse: () => phase==='tourney' && payPurse(),
   call, collect, gamblerleave: gamblerLeave, page: pageAsk, pageok: pageOk, pageback: () => phase==='page' && library(), libraryleave: libraryLeave,
   sip: inspectBottle, drink, bottle: inspectStock, stock: takeStock, stockback: () => phase==='alchemypick' && alchemist(),
