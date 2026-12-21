@@ -1,6 +1,6 @@
 # Gutenberg’s Fable
 
-Open index.html in a browser. No server, account, or installation required. Choose Begin a tale on the title screen to select a hero. The run saves in the browser after every stop, so Continue the tale on the title screen picks it up again. A fight in progress restarts from its first turn.
+Open index.html in a browser. No server, account, or installation required. Choose Begin a tale on the title screen to select a hero. The run saves in the browser after every stop, and during a fight after every card, ability and potion and at the start of each turn, so Continue the tale on the title screen picks it up exactly where it stood, mid-fight included. On a phone the hand is a single row you swipe, so Energy, End turn and your cards stay on screen together. When a run ends, its closing page sums it up: the act reached, duels, elites and bosses won, the final deck and relics, and a button to try again with the same hero.
 
 A run crosses three acts. Act I, the King’s Road, ends with one of three bosses: Redwing, Queen of the Eyrie, the Black Knight or the Court Jester. Act II, the Crown Road, has older, meaner versions of the same beasts and ends with the Crown Eater or the False Saint. Act III, the Last Scriptorium, is a six-day finale that ends with the Author. Each act rolls its boss once when its map is drawn, and the map shows the boss's emblem, name and a tactical hint from day one. Between acts you recover half your missing HP. Only defeating the Author wins the run and opens the next ascension level.
 
@@ -457,6 +457,10 @@ The profile lives under its own key (`gutenbergs-fable-deeds`, version 1) as set
 ## Ascension
 
 Win a run to open the next ascension level for that hero, up to 10. Each level adds one rule on top of every level below it: tougher elites and bosses, harder-hitting duel foes, smaller heals, less gold, higher prices and no rest between acts. Pick the level under the hero on the hero screen.
+
+## Saving a fight
+
+A fight is saved right after each card, ability or potion resolves (before its animation) and at the start of each turn: hand, draw and discard piles in order, Energy, Block, every enemy’s HP, statuses, intent and form, summons, the target, hero resources, potions, margin notes and curses already used, Redaction, materials and the weather. Continue puts you back in that moment. Pressing End Turn saves first, so a reload during the enemy phase plays that phase out again from the same state: a blow lands once, and a reload can’t redraw a hand, reuse a note or potion, or take back a turn. The save is tied to the stop and the fighter. A save from before this change, or one that can’t be read, restarts the fight from its first turn as before, and set-piece scenes aren’t shown again on a continued fight. The run also keeps a small tally (duels, elites and the bosses beaten) for its closing page; older saves start it at zero.
 
 ## Code
 
