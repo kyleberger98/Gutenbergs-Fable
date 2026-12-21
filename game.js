@@ -662,7 +662,7 @@ function show(html){
   if(!modal.open)modal.showModal()
   modal.scrollTop=0
 }
-document.querySelector('#help').onclick=()=>show('<h2>How to play</h2><p>Choose a hero and follow the gold-rimmed stops up the map to defeat the guardian of the King’s Road, take the Crown Road to its master, then climb to the Last Scriptorium, where the Author waits. The map shows which boss waits at the end of each road. Tap a card to play it. The red tab shows its energy cost. You get 3 energy each turn.</p><p>Check the enemy’s next attack. Block absorbs damage for one turn. Burn hurts the enemy before it attacks, then drops by 1.</p><p>End your turn to discard your hand and draw five more. The discard pile reshuffles when needed. Win a duel for gold and a card. Elites also grant relics. Visit abbeys to heal, erase a card or illuminate one. Vaults offer relics and scribes offer free cards. Merchants sell cards, relics and erasures for gold, and wayside stops hold small stories with choices. Your run saves after every stop, so you can close the page and continue later.</p><p>When more than one enemy appears, tap an enemy, or Tab to it and press Enter, to aim your attacks. Arrow keys switch targets. A raised pavise sends attacks on the guard’s allies to the guard; Pierce gets past it and Cleave hits every enemy.</p><p>Each hero has an ability beside their portrait, used once per turn at no energy cost: the Knight spends Resolve earned by blocking blows, the Wizard casts a spell woven from two schools of magic, and the Thief spends the Combo built by playing cards. Tap it to see the choices.</p><p>The Travelling Company joins the road with three more heroes. The Plague Doctor banks Doses from cards for a Poultice or a Black Draught. The Bard earns a Beat each time an attack follows a skill or a skill follows an attack, then spends them on a Refrain or a Finale. The Beastmaster sends the Falcon, the Bear or the Wolf each turn; the one sent rests through the next turn.</p><p>Each enemy shows its intent for the turn; a Bone Cantor spends a turn raising its fallen Levy unless you stop it, the Rat King’s court flees when he falls, and the Mad Illuminator’s imps dissolve with him. On a Redaction turn the Author marks the leftmost card in your hand: play it that turn or it is sealed until his next turn ends. Before the final battle you take one material: Gold Leaf, Scarlet Ink or Binder’s Shears.</p><p>Each starting card has two illuminated editions: the gilded card or an alternate edition with its own rules. A Printing House on the King’s Road and the Crown Road prints a copy of a card for 65 gold or writes a margin note on one for 35. A note works on that copy’s first play in each fight.</p><p>Two new stops sit on the King’s Road and the Crown Road. The Alchemist gives a free potion and sells one more for 30 gold; your belt holds two, and in a fight you can use one each turn for no energy. The Cursed Abbey offers a relic bound to a curse card, or lifts a curse you already carry.</p><p>Some stops carry a second choice, shown with a small badge: the Gambler’s higher or lower, the Tournament’s three duels, the Ruined Library’s cards from other heroes, and in Act II a roaming beast to hunt for its trophy. Choosing the stop shows both before you commit.</p><p>Each hero drafts only their own cards. The Knight, the Wizard and the Thief build around three strategies each; mix them, as the strongest decks join two together. Each member of the Travelling Company has one strategy built around their ability.</p>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'.</b> '+v+'</p>').join(''))
+document.querySelector('#help').onclick=()=>show('<h2>How to play</h2><p>Choose a hero and follow the gold-rimmed stops up the map to defeat the guardian of the King’s Road, take the Crown Road to its master, then climb to the Last Scriptorium, where the Author waits. The map shows which boss waits at the end of each road. Tap a card to play it. The red tab shows its energy cost. You get 3 energy each turn.</p><p>Check the enemy’s next attack. Block absorbs damage for one turn. Burn hurts the enemy before it attacks, then drops by 1.</p><p>End your turn to discard your hand and draw five more. The discard pile reshuffles when needed. Win a duel for gold and a card. Elites also grant relics. Visit abbeys to heal, erase a card or illuminate one. Vaults offer relics and scribes offer free cards. Merchants sell cards, relics and erasures for gold, and wayside stops hold small stories with choices. Your run saves after every stop, so you can close the page and continue later.</p><p>When more than one enemy appears, tap an enemy, or Tab to it and press Enter, to aim your attacks. Arrow keys switch targets. A raised pavise sends attacks on the guard’s allies to the guard; Pierce gets past it and Cleave hits every enemy.</p><p>Each hero has an ability beside their portrait, used once per turn at no energy cost: the Knight spends Resolve earned by blocking blows, the Wizard casts a spell woven from two schools of magic, and the Thief spends the Combo built by playing cards. Tap it to see the choices.</p><p>The Travelling Company joins the road with three more heroes. The Plague Doctor banks Doses from cards for a Poultice or a Black Draught. The Bard earns a Beat each time an attack follows a skill or a skill follows an attack, then spends them on a Refrain or a Finale. The Beastmaster sends the Falcon, the Bear or the Wolf each turn; the one sent rests through the next turn.</p><p>Each enemy shows its intent for the turn; a Bone Cantor spends a turn raising its fallen Levy unless you stop it, the Rat King’s court flees when he falls, and the Mad Illuminator’s imps dissolve with him. On a Redaction turn the Author marks the leftmost card in your hand: play it that turn or it is sealed until his next turn ends. Before the final battle you take one material: Gold Leaf, Scarlet Ink or Binder’s Shears.</p><p>Each starting card has two illuminated editions: the gilded card or an alternate edition with its own rules. A Printing House on the King’s Road and the Crown Road prints a copy of a card for 65 gold or writes a margin note on one for 35. A note works on that copy’s first play in each fight.</p><p>Two new stops sit on the King’s Road and the Crown Road. The Alchemist gives a free potion and sells one more for 30 gold; your belt holds two, and in a fight you can use one each turn for no energy. The Cursed Abbey offers a relic bound to a curse card, or lifts a curse you already carry.</p><p>Some stops carry a second choice, shown with a small badge: the Gambler’s higher or lower, the Tournament’s three duels, the Ruined Library’s cards from other heroes, and in Act II a roaming beast to hunt for its trophy. Choosing the stop shows both before you commit.</p><p>Every fight takes place on its road’s battlefield, under its own weather. After the first day, the weather sets one rule for turn 3 of each fight, shown under the turn number from the start: Briars on the King’s Road, Broken Lance at the Tournament, Hot Coals on the Crown Road, Whiteout in the Wild Hunt, Ink Spill in the Last Scriptorium and Eclipse against the Author. On turn 3 it shows what ending the turn would do; Block changes once, when you end it.</p><p>Each hero drafts only their own cards. The Knight, the Wizard and the Thief build around three strategies each; mix them, as the strongest decks join two together. Each member of the Travelling Company has one strategy built around their ability.</p>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'.</b> '+v+'</p>').join(''))
 document.querySelector('#home').onclick=()=>{
   if(resolving)return
   if(!['title','menu','finished'].includes(phase)) show('<p>Abandon this run?</p><button data-action="abandon">Return to title</button> ')
@@ -706,6 +706,81 @@ function makeFoe(id,start){
 }
 // The fighter for this stop: the Tournament's current round or the hunted beast when that was chosen.
 const foeId=()=>node.took==='alt'&&node.alt==='tournament'?bouts[(node.tourney||{round:0}).round]:node.took==='alt'&&node.hunt?node.hunt:node.enemy
+// Weather on the Road: each fight's battlefield, its weather and its turn-three rule.
+// cell: the emblem in road-signs.webp and the sprite in road-motes.webp (3 × 2, in this order). Art in assets/expansion/arena-*.webp.
+const battlefields={
+ orchard:{name:'The King’s Road',weather:'Drifting leaves',rule:'Briars',cell:'0% 0%',mote:'leaf',
+   text:'Play an Attack on turn 3, or lose up to 2 Block when you end it.'},
+ lists:{name:'The Lists',weather:'Streamers',rule:'Broken Lance',cell:'50% 0%',mote:'ribbon',
+   text:'Play two Attacks on turn 3 to gain 4 Block when you end it.'},
+ crown:{name:'The Crown Road',weather:'Rising embers',rule:'Hot Coals',cell:'100% 0%',mote:'ember',
+   text:'End turn 3 with 1 or more Energy, or lose up to 4 Block.'},
+ hunt:{name:'Moon Wood',weather:'Flurries',rule:'Whiteout',cell:'0% 100%',mote:'snow',
+   text:'Play at most two cards on turn 3 to gain 5 Block when you end it.'},
+ scriptorium:{name:'The Last Scriptorium',weather:'Falling ink',rule:'Ink Spill',cell:'50% 100%',mote:'ink',
+   text:'On turn 3, the fourth card you play costs 1 more Energy.'},
+ author:{name:'The Star Vault',weather:'Floating feathers',rule:'Eclipse',cell:'100% 100%',mote:'feather',
+   text:'Play exactly three cards on turn 3 to gain 6 Block when you end it.'}
+}
+// The brief's proposed numbers: the rule's turn, Briars' loss, Broken Lance's attacks and block, Hot Coals' loss,
+// Whiteout's most cards and block, Ink Spill's card and surcharge, Eclipse's exact cards and block.
+const weatherNums={day:3,briars:2,lance:[2,4],coals:4,whiteout:[2,5],ink:[3,1],eclipse:[3,6]}
+// field: this fight's battlefield. fieldRule: false on Act I day one, which has the scene but no rule.
+let field='orchard',fieldRule=false
+// Chosen once per fight from the stop actually fought: the Author, then the Tournament and the Hunt on the same terms as foeId(), then the act.
+// A route the player declined never changes the scene.
+function fieldFor(){
+  if(foeId()==='author')return 'author'
+  if(node.took==='alt'&&node.alt==='tournament')return 'lists'
+  if(node.took==='alt'&&node.hunt)return 'hunt'
+  return ['orchard','crown','scriptorium'][Math.min(act,3)-1]
+}
+const weatherDue=()=>phase==='battle'&&fieldRule&&turn===weatherNums.day
+// Ink Spill: the surcharge comes from the number of cards already played this turn. The card itself never changes.
+const surcharge=()=>field==='scriptorium'&&weatherDue()&&played===weatherNums.ink[0]?weatherNums.ink[1]:0
+const costOf=id=>{const c=cd(id);return c.c+(c.curse?0:surcharge())}
+// What the rule would do if the turn ended now. Used for the live forecast and, once, when End Turn locks.
+function weatherEnd(){
+  if(!weatherDue())return null
+  const N=weatherNums,cards=n=>n+(n===1?' card':' cards')+' played',lose=n=>({delta:-Math.min(n,block),risk:true})
+  switch(field){
+   case 'orchard':return attacks?{delta:0,state:'An Attack cut a way through',want:'No Block lost'}:{...lose(N.briars),state:'No Attack yet'}
+   case 'lists':return attacks>=N.lance[0]?{delta:N.lance[1],state:`${attacks} Attacks played`}:{delta:0,state:`${attacks} of ${N.lance[0]} Attacks`,want:`Play ${N.lance[0]-attacks} more for +${N.lance[1]} Block`}
+   case 'crown':return energy>=1?{delta:0,state:`${energy} Energy left`,want:'End now: no Block lost'}:{...lose(N.coals),state:'No Energy left'}
+   case 'hunt':return played<=N.whiteout[0]?{delta:N.whiteout[1],state:cards(played)}:{delta:0,state:cards(played),want:`Too many for the +${N.whiteout[1]} Block`}
+   case 'scriptorium':return {delta:0,ink:true,state:played<N.ink[0]?`${cards(played)} · the fourth costs ${N.ink[1]} more`:played===N.ink[0]?`Your next card costs ${N.ink[1]} more Energy`:'The spill has dried'}
+   case 'author':return played===N.eclipse[0]?{delta:N.eclipse[1],state:cards(played)}:{delta:0,state:cards(played),want:played<N.eclipse[0]?`Play ${N.eclipse[0]-played} more for +${N.eclipse[1]} Block`:`More than ${N.eclipse[0]}: no Block`}
+  }
+  return null
+}
+// The forecast beside the turn number, from turn 1 until the rule's turn ends. Never over the foes or a Redaction mark.
+function weatherNote(){
+  if(!fieldRule||turn>weatherNums.day)return ''
+  const f=battlefields[field],sign=`<span class="road-sign" style="background-position:${f.cell}" aria-hidden="true"></span>`
+  if(!weatherDue())return `<p class="sky-note">${sign}<span><b>Turn ${weatherNums.day} · ${f.rule}.</b> ${f.text}</span></p>`
+  const o=weatherEnd(),now=o.ink?'':o.delta>0?`End now for +${o.delta} Block`:o.delta<0?`End now: lose ${-o.delta} Block`:o.risk?'End now: no Block to lose':o.want
+  // Projected Block is shown on its own whenever the rule would change it.
+  return `<p class="sky-note live">${sign}<span><b>${f.rule}</b> · ${o.state}${now?' · '+now:''}${o.delta?`<span class="sky-block">Block ${block} → ${block+o.delta}</span>`:''}</span></p>`
+}
+// The weather behind the fighters: six staggered sprites in the outer bands. Each render takes its phase from one clock,
+// so redrawing after a card never restarts it. The clock stops while the tab is hidden; reduced motion shows them still.
+const motes={leaf:11,ribbon:14,ember:7,snow:12,ink:5,feather:16}
+const moteSpots={leaf:[[3,-8],[10,-8],[17,-8],[82,-8],[89,-8],[96,-8]],ribbon:[[-12,3],[-12,8],[-12,13],[-12,5],[-12,10],[-12,15]],ember:[[4,100],[11,100],[18,100],[81,100],[88,100],[95,100]],
+ snow:[[1,-8],[8,-8],[15,-8],[78,-8],[85,-8],[92,-8]],ink:[[5,-8],[13,-8],[21,-8],[79,-8],[87,-8],[95,-8]],feather:[[4,-10],[12,-10],[20,-10],[80,-10],[88,-10],[96,-10]]}
+const moteRest=[[6,14],[14,38],[19,62],[84,22],[91,46],[96,70]]
+let skyClock={hiddenAt:0,away:0}
+const skyTime=()=>((skyClock.hiddenAt||performance.now())-skyClock.away)/1000
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)skyClock.hiddenAt=performance.now()
+  else if(skyClock.hiddenAt){skyClock.away+=performance.now()-skyClock.hiddenAt;skyClock.hiddenAt=0}
+  document.documentElement.classList.toggle('sky-paused',document.hidden)
+})
+function weatherLayer(){
+  const f=battlefields[field],k=f.mote,still=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,d=motes[k],t=skyTime()
+  return `<div class="weather ${k}" aria-hidden="true">`+moteSpots[k].map(([x,y],i)=>{
+    if(still){const [rx,ry]=k==='ribbon'?[8+i*15,4+i%3*5]:moteRest[i];return `<span class="still" style="left:${rx}%;top:${ry}%;background-position:${f.cell}"></span>`}
+    return `<span style="left:${x}%;top:${y}%;background-position:${f.cell};animation-duration:${d}s;animation-delay:-${((t+i*d/6)%d).toFixed(2)}s"></span>`}).join('')+'</div>'
+}
 function fight(){
   phase='battle'
   block=0
@@ -716,6 +791,7 @@ function fight(){
   uidNext=0;raise='none';bellRung=false;fallNote='';graceOpen=false;freshArts();freshRedact();inked=new Set();stung=new Set();stingNote='';sipped=false;tuskSpent=false;eyeSpent=false;cardDraws=0;casting=false
   foes=members.map(id=>makeFoe(id,true))
   for(const e of foes)sight(e.id)
+  field=fieldFor();fieldRule=!(act===1&&node.r===0)
   // The day-4 material only counts in the final battle. It is read from the stop visited on the map.
   material=act===acts.length&&stage===2&&(trail.find(n=>n.material)||{}).material||null;matSpent=false;shorn=0
   if(material==='ink'){foes[0].burn+=6;matSpent=true}
@@ -932,7 +1008,7 @@ async function resolveMove(...args){
 // Damage to every enemy, used to compare before and after a card.
 const sumHP=()=>foes.reduce((a,e)=>a+Math.max(0,e.hp),0)
 async function play(i){
-  if(resolving||phase!=='battle'||!hand[i]||cd(hand[i]).curse||cd(hand[i]).c>energy) return
+  if(resolving||phase!=='battle'||!hand[i]||cd(hand[i]).curse||costOf(hand[i])>energy) return
   const {c,struck,was,aim}=cast(i)
   const move=c.mv||(c.k==='atk'?'slash':c.k==='power'?'oath':'shield')
   fx={uid:struck.uid,swing:0}
@@ -945,7 +1021,7 @@ async function play(i){
 }
 // Resolves a card's rules with no animation or redraw, so tests and the simulator can use it too.
 function cast(i){
-  const id=hand[i],c=cd(id)
+  const id=hand[i],c=cd(id),cost=costOf(id)
   retarget()
   // A raised pavise takes single-target attacks aimed at the guard's allies. Pierce and Cleave get past it.
   fallNote=''
@@ -957,8 +1033,8 @@ function cast(i){
   const aim=T,guard=c.k==='atk'&&!pierceNow&&!tusk&&!c.cleave&&guardFor(T)
   if(guard)T=guard
   const struck=T
-  const was={life:sumHP(),hps:foes.map(e=>Math.max(0,e.hp)),block,hp,burn:T.burn,frost:T.frost,mark:T.mark,valor,energy:energy-c.c,cards:hand.length-1,doses:skill.doses,beats:skill.beats}
-  leaveHand(i);energy-=c.c;played++;absorbed=0
+  const was={life:sumHP(),hps:foes.map(e=>Math.max(0,e.hp)),block,hp,burn:T.burn,frost:T.frost,mark:T.mark,valor,energy:energy-cost,cards:hand.length-1,doses:skill.doses,beats:skill.beats}
+  leaveHand(i);energy-=cost;played++;absorbed=0
   if(c.k==='atk'&&++attacks===3&&has('spurs'))valor++
   sleight=has(2)&&played>2?4:0
   let times=1
@@ -994,6 +1070,9 @@ function attack(){return swingOf(retarget())}
 // Enemies act left to right. Burn ticks on each enemy just before it acts; a burned-out enemy skips its action.
 async function endTurn(){
   if(resolving||phase!=='battle')return
+  // The weather rule resolves once, as End Turn locks: before Lodestone, discards and the enemies. Block only, never below 0.
+  const sky=weatherEnd(),skyNote=sky&&sky.delta?`${battlefields[field].rule}: ${sky.delta>0?'+':'−'}${Math.abs(sky.delta)} block. `:''
+  if(sky&&sky.delta)block=Math.max(0,block+sky.delta)
   const before=sumHP(),aimed=retarget(),aimedHP=Math.max(0,aimed.hp);absorbed=0;sleight=0;fallNote=''
   if(has('lodestone'))nextEnergy+=Math.min(2,energy)
   // A marked card still in hand is set aside before the discard, so it fires no Sly or discard effects.
@@ -1050,7 +1129,7 @@ async function endTurn(){
   if(redact.state==='held'){const id=redact.card;freshRedact();drop(id)}
   let deflect=''
   if(heroIndex===0&&soaked){const total=skill.carry+soaked,earned=Math.floor(total/artNums.per),was=skill.resolve;skill.carry=total%artNums.per;skill.resolve=Math.min(artNums.cap,skill.resolve+earned);if(skill.resolve>was)deflect=` Deflect: +${skill.resolve-was} Resolve.`}
-  log=(sly>0?'Discards dealt '+sly+'. ':'')+notes.map(n=>n[0].toUpperCase()+n.slice(1)).join(' ')+fallNote+deflect+supper
+  log=skyNote+(sly>0?'Discards dealt '+sly+'. ':'')+notes.map(n=>n[0].toUpperCase()+n.slice(1)).join(' ')+fallNote+deflect+supper
   retarget()
   begin()
 }
@@ -1065,10 +1144,12 @@ function card(id,i,action='play',note=''){
   // The Travelling Company: Doses each card would add, the Bard's next Beat, and conditions met by a companion.
   const cue=live&&!c.curse&&[heroIndex===4&&!c.laugh?phraseCue(c):'',c.cue&&c.h===heroIndex?c.cue():''].filter(Boolean).join(' · ')
   const said=cue?`<span class="weave cue">${cue}</span>`:''
-  const face=`${c.curse?'':`<span class="cost" aria-label="${c.c} energy">${c.c}</span>`}${miniature(id)}<b>${c.n}</b><span class="effects">${tag?`<i class="way">${tag}</i>`:''}${kw}${c.t}</span>${noteLine(id)}${curseLine(id)}${weave}${said}${note}`
+  // Ink Spill shows the price this card would cost now.
+  const price=live?costOf(id):c.c
+  const face=`${c.curse?'':`<span class="cost ${price>c.c?'spill':''}" aria-label="${price} energy${price>c.c?`, ${price-c.c} more from ${battlefields[field].rule}`:''}">${price}</span>`}${miniature(id)}<b>${c.n}</b><span class="effects">${tag?`<i class="way">${tag}</i>`:''}${kw}${c.t}</span>${noteLine(id)}${curseLine(id)}${weave}${said}${note}`
   const cls=`paper card ${c.k} ${c.plus?'plus':''} ${c.alternate?'alt':''} ${c.curse?'curse':''} r-${c.r}`
   if(action==='read')return `<div class="${cls}">${face}</div>`
-  const off=(action==='play'&&(c.c>energy||c.curse))||(action==='buy'&&note.includes('sold'))
+  const off=(action==='play'&&(price>energy||c.curse))||(action==='buy'&&note.includes('sold'))
   return `<button class="${cls}" data-action="${action}" data-index="${i}" ${off?'disabled':''}>${face}</button>`
 }
 function unit(name,asset,value,max,status,notes=[]){
@@ -1134,8 +1215,8 @@ function render(){
   const doomed=alive().filter(burnsOut).map(e=>e.name)
   const forecast=team?`<div class="forecast">Enemies will deal ${incoming}${block&&incoming?` · your block stops ${Math.min(block,incoming)}`:''} · you take ${through}${doomed.length?` · burn will finish ${doomed.join(' and ')}`:''}</div>`:''
   main.innerHTML=`${bar()}
-  <section class="arena paper row ${team?'team':''}">${unit(hero[0],heroArt(heroIndex,look),hp,maxHP,block+' block',mine)}<div class="foes">${foes.map(foeUnit).join('')}</div></section>
-  <div class="art-row">${artControl()}${beltControl()}</div>${forecast}<div class="row"><strong>${energy}/${turnEnergy} energy</strong><span>Turn ${turn} · Draw ${pile.length} · Discard ${discard.length}</span><button class="action" data-action="end">End turn</button></div>
+  <section class="arena paper row ${team?'team':''} field field-${field}">${weatherLayer()}${unit(hero[0],heroArt(heroIndex,look),hp,maxHP,block+' block',mine)}<div class="foes">${foes.map(foeUnit).join('')}</div></section>
+  <div class="art-row">${artControl()}${beltControl()}</div>${forecast}<div class="row turnrow"><strong>${energy}/${turnEnergy} energy</strong><span>Turn ${turn} · Draw ${pile.length} · Discard ${discard.length}</span><button class="action" data-action="end">End turn</button>${weatherNote()}</div>
   <div id="log" aria-live="polite">${log}</div><div class="hand">${sealedCard()}${hand.map((id,i)=>card(id,i,'play',i===redact.at?`<span class="redact">${scrip('50% 50%')}Play this now or lose it for one turn.</span>`:'')).join('')||(redact.state?'':'End your turn to draw more cards.')}</div>`
 }
 // A card sealed by Redaction sits beside the hand, crossed out, until it returns.
