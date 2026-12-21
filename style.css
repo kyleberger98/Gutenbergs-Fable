@@ -205,7 +205,7 @@ main h3{font-weight:normal;font-size:26px;color:var(--gold);margin:22px 0 4px}
 .price{display:block;margin-top:6px;font-weight:bold;color:#5a2a18;border-top:1px dashed #b99a70;padding-top:4px}
 .price.sold{color:#8a7a60;text-decoration:line-through}
 .rar-u{color:#2c4675;font-weight:bold}
-.rar-r{color:#a3741a;font-weight:bold}
+.rar-r{color:#8a5f0e;font-weight:bold}
 .card.r-r{outline:2px solid #d8a63c}
 .card.plus b{color:#2f6b3a}
 .relic .way{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#986342}
@@ -353,8 +353,8 @@ dialog .vignette.scrip{width:clamp(120px,24vh,200px)}
 .bottle-art.abbey{background-image:url(assets/expansion/abbey-items.webp)}
 .bottle-art.big{width:46px;border:2px solid #a67b43}
 .abbey-art{background:url(assets/expansion/abbey-items.webp) no-repeat;background-size:300% 300%}
-.vignette.abbey{background-image:url(assets/expansion/abbey-scenes.webp);background-size:200% 200%}
-dialog .vignette.abbey{width:clamp(100px,18vh,150px)}
+.vignette.alchemy{background-image:url(assets/expansion/abbey-scenes.webp);background-size:200% 200%}
+dialog .vignette.alchemy{width:clamp(100px,18vh,150px)}
 .belt{display:flex;gap:6px;margin-left:8px;flex:none}
 .belt .slot{display:flex;align-items:center;gap:5px;padding:4px 8px;border:2px solid #a67b43;border-radius:8px;background:#fff1c9;color:#4a2414;font-size:13px;min-height:44px}
 .belt .slot.empty{border-style:dashed;background:#fff1c955;color:#e5c99a}
@@ -523,3 +523,7 @@ dialog .vignette.deeds{width:clamp(100px,18vh,150px)}
 .tale-relic{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:2px 8px 2px 2px;border:1px solid #d6bb8c;border-radius:20px;background:#fbe9c4}
 .tale-relic .art{width:28px;margin:0}
 .tale-again{justify-content:center;margin:12px 0 24px}
+/* On a phone the run bar keeps to one line: the emblem stands for the hero, whose name stays for screen readers. */
+.nav button{white-space:nowrap}
+@media(max-width:480px){.bar-name{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
+@media(max-width:340px){.nav{font-size:13px;gap:4px}.nav button{padding:6px 2px;font-size:13px}.nav strong{white-space:nowrap}}

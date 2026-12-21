@@ -198,7 +198,7 @@ The shipped values:
 - Beak Brooch 2 Doses, Pocket Lute 2 Beats and Amber Paw 8 block (from 1, 1 and 3).
 - Poultice 10 block and Black Draught 24 (from 6 and 13). Refrain gives 6 block and Finale deals 18 (from 3 and 8). Falcon 8, Bear 9 and Wolf 5 (from 4, 5 and 3). Costs are unchanged.
 - Rose Spoon heals 6 (from 2), Golden Lyre gives 2 Beats back and Court Cap grants 2 energy (from 1), Blue Hood adds 4 and Twin Fangs 2 (from 2 and 1). Each newcomer has two strategy relics where the first three have six, so these carry more of the late game.
-- Card numbers rose by 1 or 2 on Bitter Drop, Waxed Mask, Rose Lancet, Trumpet Call (and its block), Harp Song, March, Toll the Bell, Stooping Hawk, True Flight, Grey Rush (and its block), Pack Hunt and Eagle Standard. Raven’s Fee is 12 plus 4 per Dose (from 11 plus 3) and Lion’s Anthem 14 plus 4 per Beat (from 13 plus 2). The other eleven cards keep the brief’s numbers. Costs and rarities are unchanged.
+- Card numbers rose by 1 or 2 on Bitter Drop, Waxed Mask, Rose Lancet, Trumpet Call (and its block), Harp Song, March, Toll the Bell, Stooping Hawk, True Flight, Grey Rush (and its block), Pack Hunt and Eagle Standard. Raven’s Fee is 12 plus 4 per Dose (from 11 plus 3) and Lion’s Anthem 14 plus 4 per Beat (from 13 plus 2). The other thirteen cards keep the brief’s numbers. Costs and rarities are unchanged.
 
 Full runs, 120 per hero:
 
@@ -377,7 +377,7 @@ The lists show all three fighters with their real HP and pattern, the purse for 
 | Chequer Shield | Chequer Knight | 32 | Mace 10, Brace (6 armor), Slam 15 | 50 gold and a card draft |
 | Peacock Helm | Peacock Champion | 44 | Cut 9, Salute, Flourish 19 | 75 gold and a rare draft |
 
-The purse is paid once, and the rare draft doesn't advance the act. Each win is saved before the intermission opens, so a reload can't repeat healing or a purse. A round that has started is fought out: a reload restarts that round, never the intermission before it. A potion used in a finished round stays used. Ascension's smaller fight purses apply to the Tournament purse.
+The purse is paid once, and the rare draft doesn't advance the act. Each win is saved before the intermission opens, so a reload can't repeat healing or a purse. A round that has started is fought out: a reload continues that round, never the intermission before it. A potion used in a finished round stays used. Ascension's smaller fight purses apply to the Tournament purse.
 
 ### The Gambler
 
@@ -460,7 +460,7 @@ Win a run to open the next ascension level for that hero, up to 10. Each level a
 
 ## Saving a fight
 
-A fight is saved right after each card, ability or potion resolves (before its animation) and at the start of each turn: hand, draw and discard piles in order, Energy, Block, every enemy’s HP, statuses, intent and form, summons, the target, hero resources, potions, margin notes and curses already used, Redaction, materials and the weather. Continue puts you back in that moment. Pressing End Turn saves first, so a reload during the enemy phase plays that phase out again from the same state: a blow lands once, and a reload can’t redraw a hand, reuse a note or potion, or take back a turn. The save is tied to the stop and the fighter. A save from before this change, or one that can’t be read, restarts the fight from its first turn as before, and set-piece scenes aren’t shown again on a continued fight. The run also keeps a small tally (duels, elites and the bosses beaten) for its closing page; older saves start it at zero.
+A fight is saved right after each card, ability or potion resolves (before its animation) and at the start of each turn: hand, draw and discard piles in order, Energy, Block, every enemy’s HP, statuses, intent and form, summons, the target, hero resources, potions, margin notes and curses already used, Redaction, materials and the weather. Continue puts you back in that moment. Pressing End Turn saves first, so a reload during the enemy phase plays that phase out again from the same state: a blow lands once, and a reload can’t redraw a hand, reuse a note or potion, or take back a turn. The save is tied to the stop and the fighter. A save from before this change, or one that can’t be read, restarts the fight from its first turn as before, and set-piece scenes aren’t shown again on a continued fight. What a stop offers is saved too: the cards of a draft and the relics of a vault, elite or boss are rolled once, so a reload returns to the same choice, including the book you paid HP for at the Burning Library. The run also keeps a small tally (duels, elites and the bosses beaten) for its closing page; older saves start it at zero.
 
 ## Code
 
