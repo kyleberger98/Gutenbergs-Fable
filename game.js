@@ -11,8 +11,17 @@ const heroes=[
   ['Thief',36,'#345744','Sleight of Hand','Each card after your second deals 4 extra damage.','shiv','dash',[
     ['blades','Blades','Flood the turn with cheap cards and thrown knives.'],
     ['shadow','Shadow','Profit from the cards you never play.'],
-    ['mark','The Mark','Mark the target so every hit bites deeper.']]]
+    ['mark','The Mark','Mark the target so every hit bites deeper.']]],
+  // The Travelling Company. Each has one strategy, named for their ability.
+  ['Plague Doctor',48,'#3b4652','Beak Brooch','Begin each fight with 2 Doses.','drop','mask',[
+    ['bag','The Black Bag','Bank Doses between turns, then spend them on a Poultice or a Black Draught.']]],
+  ['Bard',48,'#a4531f','Pocket Lute','Begin each fight with 2 Beats.','trumpet','harp',[
+    ['phrase','Call and Response','Switch between attacks and skills to earn Beats, then spend them on a Refrain or a Finale.']]],
+  ['Beastmaster',50,'#6e4d24','Amber Paw','The first command each fight grants 8 block.','hawk','glove',[
+    ['bond','The Wild Bond','Command the Falcon, the Bear or the Wolf each turn, and play the cards that follow them.']]]
 ]
+// Stable picture keys, never derived from display names. Paths are relative to assets/.
+const heroPics=['knight','wizard','thief','expansion/doctor','expansion/bard','expansion/beastmaster']
 // Each beast: name, HP, intents (label, base damage, animation), tip, options.
 // Options: art (sprite to show), elder (darker second-act variant), armor (Fortify), drain (Tithe heal cap).
 const beasts={
@@ -104,35 +113,82 @@ function retarget(){if(!T||T.hp<=0)T=alive()[0]||T;return T}
 // Per-fight state for group encounters: the Cantor's single raise and the Passing Bell.
 let raise='none',bellRung=false,uidNext=0,scaling={},graceOpen=false
 // Hero arts: each hero's own combat ability. Rows of hero-arts.webp: Knight 0%, Wizard 50%, Thief 100%.
-// The top row of manuscript.webp holds the three hero emblems.
+// The top row of manuscript.webp holds the first three hero emblems; the Travelling Company's emblems are their
+// starting relics, the left column of company-relics.webp. Their ability tiles reuse cells of their own card sheets.
 const heroArts=[
  {name:'Resolve',hint:'Block a blow. Spend Resolve to hold the line or save it for a counterattack.',col:'0%'},
  {name:'Spellweaving',hint:'Play two different schools to weave a spell. Your first school stays with you between turns.',col:'50%'},
- {name:'Combo',hint:'Spend early for a card or defense, or play five cards for a piercing strike.',col:'100%'}
+ {name:'Combo',hint:'Spend early for a card or defense, or play five cards for a piercing strike.',col:'100%'},
+ {name:'The Black Bag',hint:'Cards add Doses, kept between turns up to 5. Spend 2 on a Poultice or 4 on a Black Draught.',col:'0%',row:'0%',sheet:'doctor'},
+ {name:'Call and Response',hint:'Switch between attacks and skills to earn Beats, kept up to 4. Spend 2 on a Refrain or 4 on a Finale.',col:'0%',row:'50%',sheet:'bard'},
+ {name:'The Wild Bond',hint:'Command the Falcon, the Bear or the Wolf once a turn. The one you send rests through the next turn.',col:'0%',row:'100%',sheet:'beastmaster'}
 ]
+const emblem=(h,cls='')=>`<span class="hero-emblem ${h>2?'company':''} ${cls}" style="background-position:${heroArts[h].col} ${heroArts[h].row||'0%'}" aria-hidden="true"></span>`
 // Every number the abilities use, in one place for tuning. The brief proposed per 3, Winged Keep 5, Lion’s Answer 4 Resolve,
 // Sunfire 3, Moonice 4 block + 2 frost and Twin Serpents 5 + 1 frost; these are the playtested values (see README).
-const artNums={per:4,cap:6,keepCost:2,keep:4,answerCost:5,answer:12,sunfire:5,moonBlock:6,moonFrost:3,serpents:8,serpentFrost:2,pick:2,slipAt:3,slip:6,falconAt:5,falcon:10}
+const artNums={per:4,cap:6,keepCost:2,keep:4,answerCost:5,answer:12,sunfire:5,moonBlock:6,moonFrost:3,serpents:8,serpentFrost:2,pick:2,slipAt:3,slip:6,falconAt:5,falcon:10,
+ // The Travelling Company. The brief proposed Poultice 6, Black Draught 13, Refrain 3 block, Finale 8, Falcon 4, Bear 5, Wolf 3,
+ // Beak Brooch 1 Dose, Pocket Lute 1 Beat, Amber Paw 3 block, Rose Spoon 2 HP, Golden Lyre 1 Beat, Court Cap 1 energy,
+ // Blue Hood +2 and Twin Fangs +1; these are the playtested values (see README).
+ doseCap:5,flaskCap:7,poultCost:2,poult:10,draughtCost:4,draught:24,spoon:6,
+ beatCap:4,refrainCost:2,refrainBlock:6,finaleCost:4,finale:18,
+ hawk:8,hood:4,bear:9,bite:5,fangs:2,brooch:2,lute:2,paw:8,lyre:2,courtCap:2}
+// The Beastmaster's companions: ability tile in beastmaster-cards.webp (Stooping Hawk, Rear Guard, Grey Rush).
+const companions={falcon:['Falcon','0% 0%'],bear:['Bear','50% 50%'],wolf:['Wolf','0% 50%']}
 const schools={fire:'Fire',arcane:'Arcane',frost:'Frost'}
 const weaves={'arcane+fire':'sunfire','arcane+frost':'moonice','fire+frost':'serpents'}
 const spells={sunfire:['Sunfire','0%','Fire + Arcane'],moonice:['Moonice','50%','Arcane + Frost'],serpents:['Twin Serpents','100%','Fire + Frost']}
 // Named skill, not art: the offline build already uses art for its embedded images.
 let skill={}
-function freshArts(){skill={resolve:0,carry:0,primed:null,spell:null,cast:false,combo:0,spent:false,used:false}}
+// Doses and Beats carry between turns; last is the Bard's last card type this turn. cmd is the companion sent this turn,
+// rest the one resting from last turn. spoon, lyre, cap and paw are once-per-fight relic triggers.
+function freshArts(){skill={resolve:0,carry:0,primed:null,spell:null,cast:false,combo:0,spent:false,used:false,
+  doses:0,spoon:false,beats:0,last:null,lyre:false,cap:false,cmd:null,rest:null,paw:false}}
+const doseCap=()=>has('flask')?artNums.flaskCap:artNums.doseCap
+// Surplus over the cap is lost. Each returns what was actually gained.
+function addDoses(n){const was=skill.doses;skill.doses=Math.min(doseCap(),skill.doses+Math.max(0,n));return skill.doses-was}
+function addBeats(n){const was=skill.beats;skill.beats=Math.min(artNums.beatCap,skill.beats+Math.max(0,n));return skill.beats-was}
+// Card-face cues, read from the current state. A Dose card shows what it would actually add under the cap.
+const doseCue=n=>{const cap=doseCap(),add=Math.min(Math.max(0,n),cap-skill.doses);return add>0?`+${add} Dose${add>1?'s':''} → ${skill.doses+add}/${cap}`:`Doses full at ${cap}: +0`}
+// The Bard's phrase: what this card would earn, counting its own Beats (beats) and a switch of type.
+function phraseCue(c){
+  if(c.k!=='atk'&&c.k!=='skill')return ''
+  const cap=artNums.beatCap,sw=skill.last&&skill.last!==c.k?1:0,ex=c.beats||0,add=Math.min(cap-skill.beats,sw+ex),out=[]
+  if(sw||ex)out.push(add>0?`+${add} Beat${add>1?'s':''} → ${skill.beats+add}/${cap}`:'Beats full')
+  if(!skill.last)out.push('Starts the phrase')
+  else if(!sw)out.push('Repeats: no Beat')
+  return out.join(' · ')
+}
 // Builds resources from a card played from the hand, once, after it resolves. Copies and Last Laugh don't count.
+// Explicit for every hero: the Knight earns Resolve from blocked blows and the Plague Doctor and Beastmaster from card rules.
+// Returns a note for the log.
 function noteArt(c){
-  if(heroIndex===2&&!skill.spent)skill.combo=Math.min(artNums.falconAt,skill.combo+1)
-  if(heroIndex===1&&c.h===1&&schools[c.s]&&!skill.spell&&!skill.cast){
-    if(!skill.primed)skill.primed=c.s
-    else if(skill.primed!==c.s)skill.spell=weaves[[skill.primed,c.s].sort().join('+')]
+  switch(heroIndex){
+   case 1:
+    // Only the Wizard's own school cards weave; a borrowed card never grants Spellweaving to another hero.
+    if(c.h===1&&schools[c.s]&&!skill.spell&&!skill.cast){
+      if(!skill.primed)skill.primed=c.s
+      else if(skill.primed!==c.s)skill.spell=weaves[[skill.primed,c.s].sort().join('+')]
+    }
+    return ''
+   case 2:
+    if(!skill.spent)skill.combo=Math.min(artNums.falconAt,skill.combo+1)
+    return ''
+   case 4:{
+    // Call and Response: the first attack or skill starts the phrase, each switch earns a Beat. Other types change nothing.
+    if(c.k!=='atk'&&c.k!=='skill')return ''
+    const gained=skill.last&&skill.last!==c.k?addBeats(1):0
+    skill.last=c.k
+    return gained?' +1 Beat.':''}
+   default:return ''
   }
 }
 // What an attack from an ability would do to the current target, before it happens.
 function aimFor(pierce){return (!pierce&&guardFor(retarget()))||T}
-function foresee(base,pierce){
-  const t=aimFor(pierce),opal=has('opal')?Math.floor(t.burn/4):0,raw=Math.max(0,base+valor+t.mark+opal)
+function foresee(base,pierce,t=aimFor(pierce),each=false){
+  const opal=has('opal')?Math.floor(t.burn/4):0,raw=Math.max(0,base+valor+t.mark+opal)
   const dmg=pierce?raw:Math.max(0,raw-t.armor)
-  const notes=[t!==T&&'the pavise takes it',!pierce&&t.armor&&Math.min(raw,t.armor)+' absorbed by armor',dmg>=t.hp&&'defeats it',
+  const notes=[t!==T&&!each&&'the pavise takes it',!pierce&&t.armor&&Math.min(raw,t.armor)+' absorbed by armor',dmg>=t.hp&&'defeats it',
     !pierce&&t.o.knight&&t.armor>0&&raw>=t.armor&&intentOf(t)[0]==='Raven Guard'&&!t.broken&&'breaks the raven guard: Open Steel '+t.steelLow[1]]
   return `${dmg} damage to ${t.name}${notes.filter(Boolean).length?' ('+notes.filter(Boolean).join(', ')+')':''}`
 }
@@ -145,9 +201,48 @@ function artStrike(base,pierce){
   T=aim.hp>0?aim:T
   return {t,dealt:before-Math.max(0,t.hp)}
 }
+// Ability damage to every enemy: one Cleave through the normal hit path, like Toll the Bell.
+function artCleave(base){
+  const aim=retarget(),before=sumHP()
+  cleaving=true;sleight=0;hit(base);cleaving=false
+  T=aim.hp>0?aim:T
+  return {t:aim,dealt:before-sumHP(),all:true}
+}
+const eachFoe=base=>alive().length>1?alive().map(e=>foresee(base,false,e,true)).join('; '):foresee(base,false,retarget(),true)
+function spendDoses(n){skill.doses-=n;if(has('spoon')&&!skill.spoon){skill.spoon=true;heal(artNums.spoon)}}
+// A command: the companion's effect, then the Amber Paw's block on the fight's first command.
+function command(k,run){
+  skill.cmd=k
+  const r=run()||{}
+  if(has('paw')&&!skill.paw){skill.paw=true;block+=artNums.paw}
+  return r
+}
 function artOptions(){
   // Abilities aren't cards, so Bastion Bracer (block from a card) doesn't add to their block.
-  const ready=!skill.used
+  const ready=!skill.used,N=artNums
+  if(heroIndex===3){
+    const spoon=has('spoon')&&!skill.spoon?`. Rose Spoon: heal ${N.spoon} HP`:''
+    return [
+    {name:'Poultice',sheet:'doctor',tile:'0% 100%',need:N.poultCost+' Doses',ok:ready&&skill.doses>=N.poultCost,
+     preview:`Gain ${N.poult} block`+spoon,mv:'heal',run:()=>{spendDoses(N.poultCost);block+=N.poult}},
+    {name:'Black Draught',sheet:'doctor',tile:'0% 0%',need:N.draughtCost+' Doses',ok:ready&&skill.doses>=N.draughtCost,
+     preview:'Deal '+foresee(N.draught)+spoon,mv:'ink',run:()=>{spendDoses(N.draughtCost);return artStrike(N.draught)}}]}
+  if(heroIndex===4)return [
+    {name:'Refrain',sheet:'bard',tile:'50% 0%',need:N.refrainCost+' Beats',ok:ready&&skill.beats>=N.refrainCost,
+     preview:`Draw 1 card${hand.length>=10?' (your hand is full)':''} and gain ${N.refrainBlock} block`+(has('cap')&&!skill.cap?`. Court Cap: +${N.courtCap} energy`:''),mv:'oath',
+     run:()=>{skill.beats-=N.refrainCost;drawN(1);block+=N.refrainBlock;if(has('cap')&&!skill.cap){skill.cap=true;energy+=N.courtCap}}},
+    {name:'Finale',sheet:'bard',tile:'0% 0%',need:N.finaleCost+' Beats',ok:ready&&skill.beats>=N.finaleCost,
+     preview:'Deal '+eachFoe(N.finale)+(has('lyre')&&!skill.lyre?`. Golden Lyre: ${N.lyre} Beat${N.lyre>1?'s':''} back`:''),mv:'lightning',
+     run:()=>{skill.beats-=N.finaleCost;const r=artCleave(N.finale);if(has('lyre')&&!skill.lyre){skill.lyre=true;addBeats(N.lyre)}return r}}]
+  if(heroIndex===5){
+    const paw=has('paw')&&!skill.paw?`. Amber Paw: +${N.paw} block`:'',hawk=N.hawk+(has('hood')?N.hood:0),bite=N.bite+(has('fangs')?N.fangs:0)
+    const state=k=>skill.rest===k?'Resting this turn':skill.cmd===k?'Sent this turn':'Ready'
+    const one=(k,preview,mv,run)=>({name:companions[k][0],sheet:'beastmaster',tile:companions[k][1],need:state(k),label:state(k),ok:ready&&skill.rest!==k,
+      why:skill.rest===k?`The ${companions[k][0]} rests this turn`:'',preview,mv,run:()=>command(k,run)})
+    return [
+     one('falcon','Pierce. Deal '+foresee(hawk,true)+paw,'dive',()=>artStrike(hawk,true)),
+     one('bear',`Gain ${N.bear} block`+paw,'shield',()=>{block+=N.bear}),
+     one('wolf','Deal '+eachFoe(bite)+paw,'claw',()=>artCleave(bite))]}
   if(heroIndex===0)return [
     {name:'Winged Keep',col:'50%',need:artNums.keepCost+' Resolve',ok:ready&&skill.resolve>=artNums.keepCost,
      preview:`Gain ${artNums.keep} block now`,mv:'wall',run:()=>{skill.resolve-=artNums.keepCost;block+=artNums.keep}},
@@ -162,6 +257,7 @@ function artOptions(){
        if(id==='sunfire'){addBurn(artNums.sunfire);return {t:T}}
        if(id==='moonice'){block+=artNums.moonBlock;addFrost(artNums.moonFrost);return {t:T}}
        const r=artStrike(artNums.serpents);if(r.t.hp>0)addFrost(artNums.serpentFrost,r.t);return r}}))
+  if(heroIndex!==2)return []
   const full=hand.length>=10,empty=!pile.length&&!discard.length
   return [
     {name:'Picklock',col:'0%',need:artNums.pick+' Combo',ok:ready&&!skill.spent&&skill.combo>=artNums.pick&&!full&&!empty,why:full?'Your hand is full':empty?'No cards left to draw':'',
@@ -174,19 +270,32 @@ function artStatus(){
   if(heroIndex===0)return {main:`Resolve ${skill.resolve}/${N.cap}`,sub:skill.resolve>=N.answerCost?'Lion’s Answer ready':skill.resolve>=N.keepCost?`Winged Keep ready · Lion’s Answer at ${N.answerCost}`:`Winged Keep at ${N.keepCost}`,cue:`Deflect ${skill.carry}/${N.per}`}
   if(heroIndex===1)return {main:skill.spell?spells[skill.spell][0]+' ready':skill.primed?schools[skill.primed]+' primed':'No school primed',
     sub:skill.spell?'Cast it at any time':skill.cast?'A new pair starts next turn':skill.primed?'Play a different school to weave':'Play a Fire, Arcane or Frost card'}
+  if(heroIndex===3){const cap=doseCap(),d=skill.doses
+    return {main:`Doses ${d}/${cap}`,sub:d>=N.draughtCost?'Black Draught ready':d>=N.poultCost?`Poultice ready · Black Draught at ${N.draughtCost}`:`Poultice at ${N.poultCost}`}}
+  if(heroIndex===4){const b=skill.beats,next=!skill.last?'Play an attack or skill to start a phrase':`Next: ${skill.last==='atk'?'a skill':'an attack'} for a Beat`
+    return {main:`Beats ${b}/${N.beatCap}`,sub:(b>=N.finaleCost?'Finale ready · ':b>=N.refrainCost?'Refrain ready · ':'')+next}}
+  if(heroIndex===5){const name=k=>companions[k][0]
+    const main=skill.cmd?`${name(skill.cmd)} sent · rests next turn`:skill.rest?`${name(skill.rest)} rests · two ready`:'All three ready'
+    return {main,sub:alive().length>1?'Target: '+retarget().name:'Falcon, Bear or Wolf',
+      tiles:Object.keys(companions).map(k=>[k,skill.rest===k?'resting':skill.cmd===k?'sent':skill.used?'waiting':'ready'])}}
+  if(heroIndex!==2)return {main:'',sub:''}
   return {main:skill.spent?'Combo spent':`Combo ${skill.combo}/${N.falconAt}`,sub:skill.spent?'Builds again next turn':skill.combo>=N.falconAt?'Falcon’s Fall ready':skill.combo>=N.slipAt?`Slip Away ready · Falcon’s Fall at ${N.falconAt}`:skill.combo>=N.pick?`Picklock ready · Slip Away at ${N.slipAt}`:`Picklock at ${N.pick}`}
 }
 // The control by the hero. It never spends on its own: it opens the choices.
 function artControl(){
   const h=heroArts[heroIndex],st=artStatus()
-  const cue=heroIndex===0?`<span class="art-cue" style="background-position:0% 0%" aria-hidden="true"></span>`:''
-  return `<button class="art-control ${skill.used?'used':''}" data-action="arts" aria-label="${h.name}: ${st.main}. ${st.sub}.${st.cue?' '+st.cue+' toward the next point.':''}${skill.used?' Used this turn.':''} Open hero actions."><span class="hero-emblem" style="background-position:${h.col} 0%" aria-hidden="true"></span><span class="art-text"><b>${st.main}</b><small>${skill.used?'Used this turn':st.sub}</small></span>${cue}${st.cue?`<span class="art-carry">${st.cue}</span>`:''}</button>`
+  // The Beastmaster's control shows each companion: ready, sent this turn, resting, or waiting for next turn.
+  const said={ready:'ready',sent:'sent this turn',resting:'resting this turn',waiting:'ready next turn'}
+  const cue=heroIndex===0?`<span class="art-cue" style="background-position:0% 0%" aria-hidden="true"></span>`:
+    st.tiles?`<span class="bond-tiles" aria-hidden="true">${st.tiles.map(([k,state])=>`<span class="art-tile beastmaster bond ${state}" style="background-position:${companions[k][1]}" title="${companions[k][0]}: ${said[state]}"></span>`).join('')}</span>`:''
+  const bond=st.tiles?' '+st.tiles.map(([k,state])=>companions[k][0]+' '+said[state]).join(', ')+'.':''
+  return `<button class="art-control ${skill.used?'used':''}" data-action="arts" aria-label="${h.name}: ${st.main}. ${st.sub}.${bond}${st.cue?' '+st.cue+' toward the next point.':''}${skill.used?' Used this turn.':''} Open hero actions.">${emblem(heroIndex)}<span class="art-text"><b>${st.main}</b><small>${skill.used?'Used this turn':st.sub}</small></span>${cue}${st.cue?`<span class="art-carry">${st.cue}</span>`:''}</button>`
 }
 function openArts(){
   if(phase!=='battle'||resolving)return
   const h=heroArts[heroIndex],row=['0%','50%','100%'][heroIndex]
   show(`<h2>${h.name}</h2><p>${h.hint}</p><p><b>${artStatus().main}</b>${skill.used?' · You have used an ability this turn.':''}</p><div class="art-options">`+artOptions().map((o,k)=>
-    `<button class="route art-option" data-action="useart" data-index="${k}" ${o.ok?'':'disabled'} aria-label="${o.name}, needs ${o.need}. ${o.preview}.${o.ok?'':' Not available'+(o.why?': '+o.why:'')+'.'}"><span class="art-tile" style="background-position:${o.col} ${row}" aria-hidden="true"></span><span><b>${o.name}</b> · ${o.need}<br>${o.preview}${!o.ok&&o.why?`<br><i>${o.why}</i>`:''}</span></button>`).join('')+
+    `<button class="route art-option" data-action="useart" data-index="${k}" ${o.ok?'':'disabled'} aria-label="${o.name}, ${o.label||'needs '+o.need}. ${o.preview}.${o.ok?'':' Not available'+(o.why?': '+o.why:'')+'.'}"><span class="art-tile ${o.sheet||''}" style="background-position:${o.tile||o.col+' '+row}" aria-hidden="true"></span><span><b>${o.name}</b> · ${o.need}<br>${o.preview}${!o.ok&&o.why?`<br><i>${o.why}</i>`:''}</span></button>`).join('')+
     `</div><button class="action" data-action="close">Cancel</button>`)
 }
 async function useArt(k){
@@ -194,13 +303,15 @@ async function useArt(k){
   if(phase!=='battle'||resolving||!opt||!opt.ok)return
   if(modal.open)modal.close()
   skill.used=true;fallNote=''
-  const was={block,cards:hand.length},aim=retarget(),statusWas=[aim.burn,aim.frost]
+  const was={block,cards:hand.length,hp,energy,lyre:skill.lyre},aim=retarget(),statusWas=[aim.burn,aim.frost],lives=foes.map(e=>Math.max(0,e.hp))
   const r=opt.run()||{}
   const t=r.t||aim
-  const parts=[r.dealt&&r.dealt+' damage to '+t.name,block>was.block&&'+'+(block-was.block)+' block',t.burn>statusWas[0]&&t===aim&&'+'+(t.burn-statusWas[0])+' burn',t.frost>statusWas[1]&&t===aim&&'+'+(t.frost-statusWas[1])+' frost',hand.length>was.cards&&'+1 card']
+  const drew=hand.length-was.cards
+  const parts=[r.dealt&&(r.all&&foes.length>1?r.dealt+' damage in all':r.dealt+' damage to '+t.name),block>was.block&&'+'+(block-was.block)+' block',t.burn>statusWas[0]&&t===aim&&'+'+(t.burn-statusWas[0])+' burn',t.frost>statusWas[1]&&t===aim&&'+'+(t.frost-statusWas[1])+' frost',
+    drew>0&&'+'+drew+(drew>1?' cards':' card'),hp>was.hp&&'+'+(hp-was.hp)+' HP',energy>was.energy&&'+'+(energy-was.energy)+' energy',skill.lyre&&!was.lyre&&`Golden Lyre: +${artNums.lyre} Beat${artNums.lyre>1?'s':''}`]
   log=opt.name+' · '+parts.filter(Boolean).join(' · ')+fallNote+takeSting()
   fx={uid:t.uid,swing:0}
-  await resolveMove(opt.mv,r.dealt||0,Math.max(0,block-was.block),0,0)
+  await resolveMove(opt.mv,Math.max(0,lives[foes.indexOf(t)]-Math.max(0,t.hp)),Math.max(0,block-was.block),Math.max(0,hp-was.hp),0)
   if(!alive().length)return win()
   retarget();render()
 }
@@ -390,6 +501,39 @@ const cards={
   aim:K('Deadly Aim',0,'atk',2,'mark','c','Deal 3 damage. Apply 1 Mark.',()=>{hit(3);addMark(1)},{pierce:1,mv:'knife',up:U('Deal 5 damage. Apply 2 Mark.',()=>{hit(5);addMark(2)})}),
   blossom:K('Death Blossom',2,'atk',2,'mark','u','Deal 2 damage six times.',()=>hit(2,6),{mv:'crosscut',up:U('Deal 2 damage eight times.',()=>hit(2,8))}),
   hunter:K('Hunter’s Eye',1,'power',2,'mark','r','Power. Apply 2 Mark to each enemy at the start of each turn.',()=>P.hunter+=2,{mv:'ink',up:U('Power. Apply 3 Mark to each enemy at the start of each turn.',()=>P.hunter+=3)}),
+  // The Travelling Company. sheet and art: cell in doctor-, bard- or beastmaster-cards.webp, read across each row.
+  // cue: what the card would do with the hero's resource right now, shown on its face in a fight.
+  // Fourteen of the brief's numbers were raised by 1 to 2 (Raven’s Fee and Lion’s Anthem by more) after simulated play; see the README.
+  // Plague Doctor · The Black Bag
+  drop:K('Bitter Drop',1,'atk',3,'bag','c','Deal 7 damage. Gain 1 Dose.',()=>{hit(7);addDoses(1)},{sheet:'doctor',art:'0% 0%',cue:()=>doseCue(1),mv:'ink',up:U('Deal 10 damage. Gain 1 Dose.',()=>{hit(10);addDoses(1)})}),
+  mask:K('Waxed Mask',1,'skill',3,'bag','c','Gain 7 block and 1 Dose.',()=>{gain(7);addDoses(1)},{sheet:'doctor',art:'50% 0%',cue:()=>doseCue(1),mv:'shield',up:U('Gain 10 block and 1 Dose.',()=>{gain(10);addDoses(1)})}),
+  fee:K('Raven’s Fee',2,'atk',3,'bag','r','Deal 12 damage, plus 4 for each Dose you hold. Keep the Doses.',()=>hit(12+4*skill.doses),{sheet:'doctor',art:'100% 0%',cue:()=>skill.doses?`+${4*skill.doses} damage from ${skill.doses} Dose${skill.doses>1?'s':''}`:'No Doses held',mv:'lance',up:U('Deal 16 damage, plus 4 for each Dose you hold. Keep the Doses.',()=>hit(16+4*skill.doses))}),
+  measures:K('Equal Measures',1,'skill',3,'bag','c','Gain 4 block. If you hold fewer than 3 Doses, gain 2 Doses. Otherwise draw 1 card.',()=>{gain(4);if(skill.doses<3)addDoses(2);else drawN(1)},{sheet:'doctor',art:'0% 50%',cue:()=>skill.doses<3?doseCue(2):'Draws 1 card (3 or more Doses)',mv:'shield',up:U('Gain 7 block. If you hold fewer than 3 Doses, gain 2 Doses. Otherwise draw 1 card.',()=>{gain(7);if(skill.doses<3)addDoses(2);else drawN(1)})}),
+  lancet:K('Rose Lancet',1,'atk',3,'bag','u','Deal 9 damage. If it defeats the enemy, gain 2 Doses.',()=>{const t=T;hit(9);if(t.hp<=0)addDoses(2)},{pierce:1,sheet:'doctor',art:'50% 50%',cue:()=>'If it defeats: '+doseCue(2),mv:'thrust',up:U('Deal 12 damage. If it defeats the enemy, gain 2 Doses.',()=>{const t=T;hit(12);if(t.hp<=0)addDoses(2)})}),
+  chest:K('Travelling Chest',1,'skill',3,'bag','r','Gain 3 Doses. Draw 1 card. Once per fight.',()=>{addDoses(3);drawN(1)},{ex:1,sheet:'doctor',art:'100% 50%',cue:()=>doseCue(3),mv:'oath',up:U('Gain 3 Doses. Draw 2 cards. Once per fight.',()=>{addDoses(3);drawN(2)})}),
+  herbs:K('Grind Herbs',0,'skill',3,'bag','c','Gain 1 Dose. Once per fight.',()=>addDoses(1),{ex:1,sheet:'doctor',art:'0% 100%',cue:()=>doseCue(1),mv:'heal',up:U('Gain 2 Doses. Once per fight.',()=>addDoses(2),{cue:()=>doseCue(2)})}),
+  distill:K('Double Distill',1,'skill',3,'bag','u','Double your Doses, up to the cap. Gain 5 block.',()=>{addDoses(skill.doses);gain(5)},{sheet:'doctor',art:'50% 100%',cue:()=>skill.doses?doseCue(skill.doses):'No Doses to double',mv:'moon',up:U('Double your Doses, up to the cap. Gain 8 block.',()=>{addDoses(skill.doses);gain(8)})}),
+  tonic:K('Dawn Tonic',2,'skill',3,'bag','r','Heal 4 HP. Gain 10 block. Once per fight.',()=>{heal(4);gain(10)},{ex:1,sheet:'doctor',art:'100% 100%',mv:'heal',up:U('Heal 6 HP. Gain 10 block. Once per fight.',()=>{heal(6);gain(10)})}),
+  // Bard · Call and Response. While a card resolves, skill.last is still the type played before it.
+  trumpet:K('Trumpet Call',1,'atk',4,'phrase','c','Deal 8 damage. If it follows a skill, gain 3 block.',()=>{hit(8);if(skill.last==='skill')gain(3)},{sheet:'bard',art:'0% 0%',cue:()=>skill.last==='skill'?'Follows a skill: +3 block':'',mv:'lance',up:U('Deal 11 damage. If it follows a skill, gain 3 block.',()=>{hit(11);if(skill.last==='skill')gain(3)})}),
+  harp:K('Harp Song',1,'skill',4,'phrase','c','Gain 7 block. If it follows an attack, draw 1 card.',()=>{gain(7);if(skill.last==='atk')drawN(1)},{sheet:'bard',art:'50% 0%',cue:()=>skill.last==='atk'?'Follows an attack: draws 1':'',mv:'moon',up:U('Gain 10 block. If it follows an attack, draw 1 card.',()=>{gain(10);if(skill.last==='atk')drawN(1)})}),
+  wren:K('Wren’s Chorus',0,'skill',4,'phrase','r','Gain 2 Beats. Draw 1 card. Once per fight.',()=>{addBeats(2);drawN(1)},{ex:1,sheet:'bard',art:'100% 0%',beats:2,mv:'oath',up:U('Gain 2 Beats. Draw 2 cards. Once per fight.',()=>{addBeats(2);drawN(2)})}),
+  march:K('March',1,'atk',4,'phrase','c','Deal 5 damage twice.',()=>hit(5,2),{sheet:'bard',art:'0% 50%',mv:'crosscut',up:U('Deal 6 damage twice.',()=>hit(6,2))}),
+  quickstep:K('Quickstep',0,'skill',4,'phrase','u','Gain 3 block and 1 Beat. Once per fight.',()=>{gain(3);addBeats(1)},{ex:1,sheet:'bard',art:'50% 50%',beats:1,mv:'dodge',up:U('Gain 5 block and 1 Beat. Once per fight.',()=>{gain(5);addBeats(1)})}),
+  anthem:K('Lion’s Anthem',2,'atk',4,'phrase','r','Deal 14 damage, plus 4 for each Beat you hold.',()=>hit(14+4*skill.beats),{sheet:'bard',art:'100% 50%',cue:()=>skill.beats?`+${4*skill.beats} damage from ${skill.beats} Beat${skill.beats>1?'s':''}`:'No Beats held',mv:'lance',up:U('Deal 18 damage, plus 4 for each Beat you hold.',()=>hit(18+4*skill.beats))}),
+  offering:K('Peace Offering',1,'skill',4,'phrase','c','Gain 8 block.',()=>gain(8),{sheet:'bard',art:'0% 100%',mv:'shield',up:U('Gain 11 block.',()=>gain(11))}),
+  toll:K('Toll the Bell',1,'atk',4,'phrase','u','Deal 6 damage to every enemy.',()=>hit(6),{cleave:1,sheet:'bard',art:'50% 100%',mv:'lightning',up:U('Deal 8 damage to every enemy.',()=>hit(8))}),
+  verse:K('Last Verse',2,'skill',4,'phrase','r','Gain 14 block. Fill your Beats. Once per fight.',()=>{gain(14);addBeats(artNums.beatCap)},{ex:1,sheet:'bard',art:'100% 100%',beats:4,mv:'wall',up:U('Gain 18 block. Fill your Beats. Once per fight.',()=>{gain(18);addBeats(artNums.beatCap)})}),
+  // Beastmaster · The Wild Bond. skill.cmd: the companion sent this turn. skill.rest: the one resting from last turn.
+  hawk:K('Stooping Hawk',1,'atk',5,'bond','c','Deal 8 damage. Pierce if the Falcon acted this turn.',()=>hit(8),{pierceIf:()=>skill.cmd==='falcon',sheet:'beastmaster',art:'0% 0%',cue:()=>skill.cmd==='falcon'?'Pierce: the Falcon acted':'',mv:'dive',up:U('Deal 11 damage. Pierce if the Falcon acted this turn.',()=>hit(11))}),
+  glove:K('Falconer’s Glove',1,'skill',5,'bond','c','Gain 6 block, plus 3 if a companion acted this turn.',()=>gain(6+(skill.cmd?3:0)),{sheet:'beastmaster',art:'50% 0%',cue:()=>skill.cmd?`+3 block: the ${companions[skill.cmd][0]} acted`:'',mv:'shield',up:U('Gain 9 block, plus 3 if a companion acted this turn.',()=>gain(9+(skill.cmd?3:0)))}),
+  flight:K('True Flight',2,'atk',5,'bond','r','Deal 20 damage. If the Falcon is resting, draw 1 card.',()=>{hit(20);if(skill.rest==='falcon')drawN(1)},{pierce:1,sheet:'beastmaster',art:'100% 0%',cue:()=>skill.rest==='falcon'?'The Falcon rests: draws 1':'',mv:'lance',up:U('Deal 25 damage. If the Falcon is resting, draw 1 card.',()=>{hit(25);if(skill.rest==='falcon')drawN(1)})}),
+  greyrush:K('Grey Rush',1,'atk',5,'bond','c','Deal 8 damage. If the Wolf acted this turn, gain 4 block.',()=>{hit(8);if(skill.cmd==='wolf')gain(4)},{sheet:'beastmaster',art:'0% 50%',cue:()=>skill.cmd==='wolf'?'+4 block: the Wolf acted':'',mv:'charge',up:U('Deal 11 damage. If the Wolf acted this turn, gain 4 block.',()=>{hit(11);if(skill.cmd==='wolf')gain(4)})}),
+  rearguard:K('Rear Guard',1,'skill',5,'bond','u','Gain 9 block. If the Bear acted this turn, draw 1 card.',()=>{gain(9);if(skill.cmd==='bear')drawN(1)},{sheet:'beastmaster',art:'50% 50%',cue:()=>skill.cmd==='bear'?'Draws 1: the Bear acted':'',mv:'wall',up:U('Gain 12 block. If the Bear acted this turn, draw 1 card.',()=>{gain(12);if(skill.cmd==='bear')drawN(1)})}),
+  packhunt:K('Pack Hunt',2,'atk',5,'bond','r','Deal 12 damage to every enemy.',()=>hit(12),{cleave:1,sheet:'beastmaster',art:'100% 50%',mv:'claw',up:U('Deal 15 damage to every enemy.',()=>hit(15))}),
+  recall:K('Recall',0,'skill',5,'bond','c','Ready the resting companion. Draw 1 card. Once per fight.',()=>{skill.rest=null;drawN(1)},{ex:1,sheet:'beastmaster',art:'0% 100%',cue:()=>skill.rest?`Readies the ${companions[skill.rest][0]}`:'No companion is resting',mv:'oath',up:U('Ready the resting companion. Draw 2 cards. Once per fight.',()=>{skill.rest=null;drawN(2)})}),
+  leap:K('Hart’s Leap',1,'skill',5,'bond','u','Gain 6 block. Draw 1 card.',()=>{gain(6);drawN(1)},{sheet:'beastmaster',art:'50% 100%',mv:'dodge',up:U('Gain 9 block. Draw 1 card.',()=>{gain(9);drawN(1)})}),
+  standard:K('Eagle Standard',2,'atk',5,'bond','r','Deal 16 damage. Gain 1 energy next turn.',()=>{hit(16);nextEnergy++},{sheet:'beastmaster',art:'100% 100%',mv:'lance',up:U('Deal 20 damage. Gain 1 energy next turn.',()=>{hit(20);nextEnergy++})}),
   // Shared bestiary cards: any hero can draft these. Art in marginalia.webp.
   quarrel:K('Quarrel',1,'atk',-1,'bestiary','c','Deal 6 damage. Draw 1 card.',()=>{hit(6);drawN(1)},{pierce:1,mv:'boltShot',up:U('Deal 9 damage. Draw 1 card.',()=>{hit(9);drawN(1)})}),
   rush:K('Tusk Rush',2,'atk',-1,'bestiary','u','Deal 13 damage to every enemy. Gain 8 block.',()=>{hit(13);gain(8)},{cleave:1,mv:'charge',up:U('Deal 17 damage to every enemy. Gain 10 block.',()=>{hit(17);gain(10)})}),
@@ -505,7 +649,10 @@ const keywords={
   Power:'Played once. Lasts for the rest of the fight.',
   Cleave:'The attack hits every enemy.',
   Pierce:'The attack ignores armor and a raised pavise.',
-  Protect:'While a guard’s pavise is raised, attacks aimed at his allies strike him instead.'
+  Protect:'While a guard’s pavise is raised, attacks aimed at his allies strike him instead.',
+  Doses:'The Plague Doctor’s store, kept between turns up to 5. Spend 2 on a Poultice or 4 on a Black Draught.',
+  Beats:'The Bard earns one each time an attack follows a skill or a skill follows an attack. Kept between turns up to 4.',
+  Companions:'The Beastmaster sends the Falcon, the Bear or the Wolf once a turn. The one sent rests through the next turn.'
 }
 let hero,deck,hp,stage,energy,block,turn,played,hand,pile,discard,phase,choices,log
 // Per-fight state for the hero strategies.
@@ -515,7 +662,7 @@ function show(html){
   if(!modal.open)modal.showModal()
   modal.scrollTop=0
 }
-document.querySelector('#help').onclick=()=>show('<h2>How to play</h2><p>Choose a hero and follow the gold-rimmed stops up the map to defeat the guardian of the King’s Road, take the Crown Road to its master, then climb to the Last Scriptorium, where the Author waits. The map shows which boss waits at the end of each road. Tap a card to play it. The red tab shows its energy cost. You get 3 energy each turn.</p><p>Check the enemy’s next attack. Block absorbs damage for one turn. Burn hurts the enemy before it attacks, then drops by 1.</p><p>End your turn to discard your hand and draw five more. The discard pile reshuffles when needed. Win a duel for gold and a card. Elites also grant relics. Visit abbeys to heal, erase a card or illuminate one. Vaults offer relics and scribes offer free cards. Merchants sell cards, relics and erasures for gold, and wayside stops hold small stories with choices. Your run saves after every stop, so you can close the page and continue later.</p><p>When more than one enemy appears, tap an enemy, or Tab to it and press Enter, to aim your attacks. Arrow keys switch targets. A raised pavise sends attacks on the guard’s allies to the guard; Pierce gets past it and Cleave hits every enemy.</p><p>Each hero has an ability beside their portrait, used once per turn at no energy cost: the Knight spends Resolve earned by blocking blows, the Wizard casts a spell woven from two schools of magic, and the Thief spends the Combo built by playing cards. Tap it to see the choices.</p><p>Each enemy shows its intent for the turn; a Bone Cantor spends a turn raising its fallen Levy unless you stop it, the Rat King’s court flees when he falls, and the Mad Illuminator’s imps dissolve with him. On a Redaction turn the Author marks the leftmost card in your hand: play it that turn or it is sealed until his next turn ends. Before the final battle you take one material: Gold Leaf, Scarlet Ink or Binder’s Shears.</p><p>Each starting card has two illuminated editions: the gilded card or an alternate edition with its own rules. A Printing House on the King’s Road and the Crown Road prints a copy of a card for 65 gold or writes a margin note on one for 35. A note works on that copy’s first play in each fight.</p><p>Two new stops sit on the King’s Road and the Crown Road. The Alchemist gives a free potion and sells one more for 30 gold; your belt holds two, and in a fight you can use one each turn for no energy. The Cursed Abbey offers a relic bound to a curse card, or lifts a curse you already carry.</p><p>Some stops carry a second choice, shown with a small badge: the Gambler’s higher or lower, the Tournament’s three duels, the Ruined Library’s cards from other heroes, and in Act II a roaming beast to hunt for its trophy. Choosing the stop shows both before you commit.</p><p>Each hero drafts only their own cards, built around three strategies. Mix them: the strongest decks join two together.</p>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'.</b> '+v+'</p>').join(''))
+document.querySelector('#help').onclick=()=>show('<h2>How to play</h2><p>Choose a hero and follow the gold-rimmed stops up the map to defeat the guardian of the King’s Road, take the Crown Road to its master, then climb to the Last Scriptorium, where the Author waits. The map shows which boss waits at the end of each road. Tap a card to play it. The red tab shows its energy cost. You get 3 energy each turn.</p><p>Check the enemy’s next attack. Block absorbs damage for one turn. Burn hurts the enemy before it attacks, then drops by 1.</p><p>End your turn to discard your hand and draw five more. The discard pile reshuffles when needed. Win a duel for gold and a card. Elites also grant relics. Visit abbeys to heal, erase a card or illuminate one. Vaults offer relics and scribes offer free cards. Merchants sell cards, relics and erasures for gold, and wayside stops hold small stories with choices. Your run saves after every stop, so you can close the page and continue later.</p><p>When more than one enemy appears, tap an enemy, or Tab to it and press Enter, to aim your attacks. Arrow keys switch targets. A raised pavise sends attacks on the guard’s allies to the guard; Pierce gets past it and Cleave hits every enemy.</p><p>Each hero has an ability beside their portrait, used once per turn at no energy cost: the Knight spends Resolve earned by blocking blows, the Wizard casts a spell woven from two schools of magic, and the Thief spends the Combo built by playing cards. Tap it to see the choices.</p><p>The Travelling Company joins the road with three more heroes. The Plague Doctor banks Doses from cards for a Poultice or a Black Draught. The Bard earns a Beat each time an attack follows a skill or a skill follows an attack, then spends them on a Refrain or a Finale. The Beastmaster sends the Falcon, the Bear or the Wolf each turn; the one sent rests through the next turn.</p><p>Each enemy shows its intent for the turn; a Bone Cantor spends a turn raising its fallen Levy unless you stop it, the Rat King’s court flees when he falls, and the Mad Illuminator’s imps dissolve with him. On a Redaction turn the Author marks the leftmost card in your hand: play it that turn or it is sealed until his next turn ends. Before the final battle you take one material: Gold Leaf, Scarlet Ink or Binder’s Shears.</p><p>Each starting card has two illuminated editions: the gilded card or an alternate edition with its own rules. A Printing House on the King’s Road and the Crown Road prints a copy of a card for 65 gold or writes a margin note on one for 35. A note works on that copy’s first play in each fight.</p><p>Two new stops sit on the King’s Road and the Crown Road. The Alchemist gives a free potion and sells one more for 30 gold; your belt holds two, and in a fight you can use one each turn for no energy. The Cursed Abbey offers a relic bound to a curse card, or lifts a curse you already carry.</p><p>Some stops carry a second choice, shown with a small badge: the Gambler’s higher or lower, the Tournament’s three duels, the Ruined Library’s cards from other heroes, and in Act II a roaming beast to hunt for its trophy. Choosing the stop shows both before you commit.</p><p>Each hero drafts only their own cards. The Knight, the Wizard and the Thief build around three strategies each; mix them, as the strongest decks join two together. Each member of the Travelling Company has one strategy built around their ability.</p>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'.</b> '+v+'</p>').join(''))
 document.querySelector('#home').onclick=()=>{
   if(resolving)return
   if(!['title','menu','finished'].includes(phase)) show('<p>Abandon this run?</p><button data-action="abandon">Return to title</button> ')
@@ -525,12 +672,12 @@ function menu(){
   phase='menu'
   main.innerHTML='<small>The Dragon Chronicle</small><h1>Choose your champion</h1><p>Follow the King’s Road and reclaim the royal manuscript.'+(saved()?' Starting a new tale replaces the one in progress.':'')+'</p><div class="grid">'+heroes.map(([name,max,color,trait,desc],i)=>{
     const top=unlocked(i),lvl=Math.min(chosenAsc(i),top)
-    return `<div class="pick"><button class="hero paper" style="--color:${color}" data-action="start" data-index="${i}"><span class="portrait"><img src="assets/${heroArt(i,chosenLook(i))}.webp" alt=""></span><h2>${name}</h2><small>${trait} · ${max} HP</small><span>${desc}</span><em class="ways">${heroes[i][7].map(s=>s[1]).join(' · ')}</em><span class="hero-art"><span class="hero-emblem" style="background-position:${heroArts[i].col} 0%" aria-hidden="true"></span><span><b>${heroArts[i].name}</b><br>${heroArts[i].hint}</span></span></button>`+
+    return `<div class="pick"><button class="hero paper" style="--color:${color}" data-action="start" data-index="${i}"><span class="portrait"><img src="assets/${heroArt(i,chosenLook(i))}.webp" alt=""></span><h2>${name}</h2><small>${trait} · ${max} HP</small><span>${desc}</span><em class="ways">${heroes[i][7].map(s=>s[1]).join(' · ')}</em><span class="hero-art">${emblem(i)}<span><b>${heroArts[i].name}</b><br>${heroArts[i].hint}</span></span></button>`+
     (top?`<div class="ascend"><button data-action="ascdown" data-index="${i}" ${lvl?'':'disabled'} aria-label="Lower ascension">◀</button><span>Ascension ${lvl}</span><button data-action="ascup" data-index="${i}" ${lvl<top?'':'disabled'} aria-label="Raise ascension">▶</button></div><p class="asctext">${lvl?ascensions[lvl-1]+(lvl>1?' Plus every lower level.':''):'No ascension. Win at the highest level you have unlocked to climb.'}</p>`:'')+'</div>'}).join('')+'</div><button class="action" data-action="archive">Browse cards &amp; relics</button>'
 }
 function start(i){
   heroIndex=i;hero=heroes[i];asc=Math.min(chosenAsc(i),unlocked(i))
-  maxHP=hero[1]-(asc>=5?5:0);hp=maxHP;stage=battles=0;owned=[i];gold=99;act=1;removeCost=75;seen=[];belt=[null,null]
+  maxHP=hero[1]-(asc>=5?5:0);hp=maxHP;stage=battles=0;owned=[starterOf(i)];gold=99;act=1;removeCost=75;seen=[];belt=[null,null]
  look=chosenLook(i);sealsAtStart=profile().seals.slice();sealsShown=[]
   road=generate();trail=[];node=null
   deck=['cut','cut','cut','cut','guard','guard','guard',hero[5],hero[5],hero[6]]
@@ -573,6 +720,9 @@ function fight(){
   material=act===acts.length&&stage===2&&(trail.find(n=>n.material)||{}).material||null;matSpent=false;shorn=0
   if(material==='ink'){foes[0].burn+=6;matSpent=true}
   T=foes[0];fallen=null;turn=0
+  // Doses and Beats start each fight at 0, then the starting relic adds one.
+  if(has('brooch'))addDoses(artNums.brooch)
+  if(has('lute'))addBeats(artNums.lute)
   valor=has('lion')?2:0;lost=nextEnergy=0;echo=0;mirror=has('mirror')
   P={fortress:0,vow:0,shirt:0,bloodvow:0,everburn:0,font:0,permafrost:0,cuts:0,cutpurse:0,hunter:0}
   pile=shuffle(deck);discard=[];hand=[];log=groups[who]?groups[who].tip:beasts[members[0]][3]
@@ -581,6 +731,8 @@ function fight(){
 function begin(){
   turn++;played=0;attacks=0;echo=0;myTurn=true;thorned=false
   skill.used=false;skill.combo=0;skill.spent=false;skill.cast=false
+  // The Bard's phrase restarts each turn; last turn's companion rests through this one.
+  skill.last=null;skill.rest=skill.cmd;skill.cmd=null
   energy=turnEnergy=3+P.font+(turn===1&&has(7)?1:0)+(has('courier')&&bargainNums.spur.includes(turn)?1:0)+nextEnergy;nextEnergy=0
   sipped=false
   if(!P.fortress)block=has('rampart')?Math.min(block,10):0
@@ -800,10 +952,12 @@ function cast(i){
   // Gilt Tusk: the first attack card each fight is played with Pierce.
   const tusk=c.k==='atk'&&has('tusk')&&!tuskSpent
   if(tusk)tuskSpent=true
-  const aim=T,guard=c.k==='atk'&&!c.pierce&&!tusk&&!c.cleave&&guardFor(T)
+  // Conditional Pierce (Stooping Hawk) is settled before a raised pavise can redirect the hit.
+  const pierceNow=!!c.pierce||!!(c.pierceIf&&c.pierceIf())
+  const aim=T,guard=c.k==='atk'&&!pierceNow&&!tusk&&!c.cleave&&guardFor(T)
   if(guard)T=guard
   const struck=T
-  const was={life:sumHP(),hps:foes.map(e=>Math.max(0,e.hp)),block,hp,burn:T.burn,frost:T.frost,mark:T.mark,valor,energy:energy-c.c,cards:hand.length-1}
+  const was={life:sumHP(),hps:foes.map(e=>Math.max(0,e.hp)),block,hp,burn:T.burn,frost:T.frost,mark:T.mark,valor,energy:energy-c.c,cards:hand.length-1,doses:skill.doses,beats:skill.beats}
   leaveHand(i);energy-=c.c;played++;absorbed=0
   if(c.k==='atk'&&++attacks===3&&has('spurs'))valor++
   sleight=has(2)&&played>2?4:0
@@ -811,7 +965,7 @@ function cast(i){
   if(c.laugh){}
   else if(mirror){times=2;mirror=false}
   else if(echo>0&&baseId(id)!=='echo'){times=2;echo--}
-  cleaving=!!c.cleave;piercing=!!c.pierce||tusk;drawsBefore=cardDraws;casting=true
+  cleaving=!!c.cleave;piercing=pierceNow||tusk;drawsBefore=cardDraws;casting=true
   // A second play (Echo or the Mirror) finds the next living enemy if the first one fell.
   for(let k=0;k<times&&(k===0||retarget().hp>0);k++)c.fx()
   cleaving=piercing=false
@@ -820,17 +974,18 @@ function cast(i){
   if(P.cuts)pierce(P.cuts)
   if(played===4&&has('ring'))energy++
   if(!c.ex&&!c.tok&&c.k!=='power')discard.push(id)
+  // A hero's own resource from this play: once per manual play, after it resolves, never for Echo copies or the wager card.
+  const fxBeats=skill.beats,art=c.laugh?'':noteArt(c)
   const dealt=was.life-sumHP(),e=struck
   const delta=(n,label)=>n>0&&'+'+n+' '+label
-  log=c.n+(times>1?' (twice)':'')+(guard?' · the pavise takes it':'')+(c.cleave&&foes.length>1?' · every enemy':'')+' · '+[absorbed&&absorbed+' absorbed',dealt>0&&dealt+' damage',delta(block-was.block,'block'),delta(hp-was.hp,'HP'),hp<was.hp&&'−'+(was.hp-hp)+' HP',delta(e.burn-was.burn,'burn'),delta(e.frost-was.frost,'frost'),delta(e.mark-was.mark,'Mark'),delta(valor-was.valor,'Valor'),delta(energy-was.energy,'energy'),delta(hand.length-was.cards,hand.length-was.cards===1?'card':'cards'),c.k==='power'&&'Power active'].filter(Boolean).join(' · ')+fallNote+(raise==='pending'&&aim.o.corpse&&aim.hp<=0?' The Cantor begins a raising chant.':'')+(struck.o.calls&&struck.hp<=0&&foes.some(f=>f.fled)?struck.o.calls.scatter:'')
-  log+=readNote(id,c,struck)+takeSting()+(tusk?' Gilt Tusk: Pierce.':'')
+  log=c.n+(times>1?' (twice)':'')+(guard?' · the pavise takes it':'')+(c.cleave&&foes.length>1?' · every enemy':'')+' · '+[absorbed&&absorbed+' absorbed',dealt>0&&dealt+' damage',delta(block-was.block,'block'),delta(hp-was.hp,'HP'),hp<was.hp&&'−'+(was.hp-hp)+' HP',delta(e.burn-was.burn,'burn'),delta(e.frost-was.frost,'frost'),delta(e.mark-was.mark,'Mark'),delta(valor-was.valor,'Valor'),delta(energy-was.energy,'energy'),delta(hand.length-was.cards,hand.length-was.cards===1?'card':'cards'),delta(skill.doses-was.doses,skill.doses-was.doses===1?'Dose':'Doses'),delta(fxBeats-was.beats,fxBeats-was.beats===1?'Beat':'Beats'),c.k==='power'&&'Power active'].filter(Boolean).join(' · ')+fallNote+(raise==='pending'&&aim.o.corpse&&aim.hp<=0?' The Cantor begins a raising chant.':'')+(struck.o.calls&&struck.hp<=0&&foes.some(f=>f.fled)?struck.o.calls.scatter:'')
+  log+=art+readNote(id,c,struck)+takeSting()+(tusk?' Gilt Tusk: Pierce.':'')+(pierceNow&&!c.pierce?' The Falcon’s mark: Pierce.':'')
   casting=false
   // A card that drew a card: the Eye Feather's energy, once a fight, and the Cockatrice's Glare, on its Glare turn.
   if(cardDraws>drawsBefore){
     if(has('eye')&&!eyeSpent){eyeSpent=true;energy++;log+=' Eye Feather: +1 energy.'}
     for(const e of alive())if(e.o.cock&&!e.blinded&&intentOf(e)[0]==='Glare'&&intentOf(e)[1]){e.blinded=true;e.intent=['Glare',0,intentOf(e)[2]];log+=' The Cockatrice is blinded: its Glare drops to 0.'}
   }
-  if(!c.laugh)noteArt(c)
   return {c,dealt,struck,was,aim}
 }
 // Which enemy an animation starts from or flies toward, and the acting enemy's swing.
@@ -902,11 +1057,15 @@ async function endTurn(){
 function card(id,i,action='play',note=''){
   const c=cd(id),way=c.s==='bestiary'?'Bestiary':c.s==='wager'?'The Jester’s wager':c.h>=0&&heroes[c.h][7].find(s=>s[0]===c.s)[1]
   const tag=[way,c.r!=='b'&&`<span class="rar-${c.r}">${rarities[c.r]}</span>`,c.alternate&&'Alternate edition',c.curse&&'Curse'].filter(Boolean).join(' · ')
-  const kw=c.cleave?icon('cleave','Cleave'):c.pierce?icon('pierce','Pierce'):''
+  const live=action==='play'&&phase==='battle'
+  const kw=c.cleave?icon('cleave','Cleave'):c.pierce||(live&&c.pierceIf&&c.pierceIf())?icon('pierce','Pierce'):''
   // Spellweaving: show what this card would do to the primed school before it is played.
-  const weave=action==='play'&&phase==='battle'&&heroIndex===1&&c.h===1&&schools[c.s]&&!skill.spell&&!skill.cast?
+  const weave=live&&heroIndex===1&&c.h===1&&schools[c.s]&&!skill.spell&&!skill.cast?
     `<span class="weave">${!skill.primed?'Primes '+schools[c.s]:skill.primed===c.s?'Keeps '+schools[c.s]+' primed':'Weaves '+spells[weaves[[skill.primed,c.s].sort().join('+')]][0]}</span>`:''
-  const face=`${c.curse?'':`<span class="cost" aria-label="${c.c} energy">${c.c}</span>`}${miniature(id)}<b>${c.n}</b><span class="effects">${tag?`<i class="way">${tag}</i>`:''}${kw}${c.t}</span>${noteLine(id)}${curseLine(id)}${weave}${note}`
+  // The Travelling Company: Doses each card would add, the Bard's next Beat, and conditions met by a companion.
+  const cue=live&&!c.curse&&[heroIndex===4&&!c.laugh?phraseCue(c):'',c.cue&&c.h===heroIndex?c.cue():''].filter(Boolean).join(' · ')
+  const said=cue?`<span class="weave cue">${cue}</span>`:''
+  const face=`${c.curse?'':`<span class="cost" aria-label="${c.c} energy">${c.c}</span>`}${miniature(id)}<b>${c.n}</b><span class="effects">${tag?`<i class="way">${tag}</i>`:''}${kw}${c.t}</span>${noteLine(id)}${curseLine(id)}${weave}${said}${note}`
   const cls=`paper card ${c.k} ${c.plus?'plus':''} ${c.alternate?'alt':''} ${c.curse?'curse':''} r-${c.r}`
   if(action==='read')return `<div class="${cls}">${face}</div>`
   const off=(action==='play'&&(c.c>energy||c.curse))||(action==='buy'&&note.includes('sold'))
@@ -1060,9 +1219,24 @@ const relics=[
  // Wild Hunt trophies, one per beast. Art in fair-prizes.webp's bottom row. Never in vaults, rewards or the merchant.
  ['Gilt Tusk','Your first attack card each fight gains Pierce for that play.',-1,'','tusk',{art:'0% 100%',sheet:'fair',from:'The Wild Hunt'}],
  ['Crescent Antler','Gain 6 block at the start of turn 2.',-1,'','antler',{art:'50% 100%',sheet:'fair',from:'The Wild Hunt'}],
- ['Eye Feather','The first time a card draws a card each fight, gain 1 energy.',-1,'','eye',{art:'100% 100%',sheet:'fair',from:'The Wild Hunt'}]
+ ['Eye Feather','The first time a card draws a card each fight, gain 1 energy.',-1,'','eye',{art:'100% 100%',sheet:'fair',from:'The Wild Hunt'}],
+ // The Travelling Company, in company-relics.webp. The left column are starting relics, never offered anywhere;
+ // the other two join their owner's vault, reward and merchant pools.
+ ['Beak Brooch',heroes[3][4],3,'','brooch',{art:'0% 0%',sheet:'company',starter:1}],
+ ['Silver Flask',`Raise your Dose cap to ${artNums.flaskCap}.`,3,'bag','flask',{art:'50% 0%',sheet:'company'}],
+ ['Rose Spoon',`The first time you spend Doses in each fight, heal ${artNums.spoon} HP.`,3,'bag','spoon',{art:'100% 0%',sheet:'company'}],
+ ['Pocket Lute',heroes[4][4],4,'','lute',{art:'0% 50%',sheet:'company',starter:1}],
+ ['Golden Lyre',`The first Finale each fight gives ${artNums.lyre} Beats back.`,4,'phrase','lyre',{art:'50% 50%',sheet:'company'}],
+ ['Court Cap',`The first Refrain each fight grants ${artNums.courtCap} energy.`,4,'phrase','cap',{art:'100% 50%',sheet:'company'}],
+ ['Amber Paw',heroes[5][4],5,'','paw',{art:'0% 100%',sheet:'company',starter:1}],
+ ['Blue Hood',`The Falcon deals ${artNums.hood} extra damage.`,5,'bond','hood',{art:'50% 100%',sheet:'company'}],
+ ['Twin Fangs',`The Wolf deals ${artNums.fangs} extra damage to each enemy.`,5,'bond','fangs',{art:'100% 100%',sheet:'company'}]
 ]
 const R=Object.fromEntries(relics.map((r,i)=>[r[4],i]).filter(([k])=>k))
+// Each hero's starting relic by ID. The first three keep their original IDs 0 to 2.
+const starterOf=h=>[0,1,2,R.brooch,R.lute,R.paw][h]
+// Relics a hero can be offered: the shared six, then their own strategy relics. Starting relics never appear.
+const relicPool=()=>[3,4,5,6,7,8,...relics.map((r,i)=>r[2]===heroIndex&&r[4]&&!(r[5]&&r[5].starter)?i:-1).filter(i=>i>=0)].filter(id=>!has(id))
 const sites={
  battle:[0,'Duel','Win gold and a card draft.'],
  elite:[1,'Elite','Win gold, a relic and a card draft.'],
@@ -1127,6 +1301,7 @@ function miniature(id){
   id=baseId(id)
   if(id==='laugh')return '<span aria-hidden="true" class="art drawing"><span class="tell-art" style="background-position:100% 100%"></span></span>'
   if(id==='knife')return '<span aria-hidden="true" class="art drawing"><span class="wayside" style="background-position:100% 0"></span></span>'
+  if(cards[id].sheet)return `<span aria-hidden="true" class="art drawing"><span class="company-card ${cards[id].sheet}" style="background-position:${cards[id].art}"></span></span>`
   const n=marginalia.indexOf(id)
   if(n>=0)return `<span aria-hidden="true" class="art drawing"><span class="margin-art" style="${cell(n)}"></span></span>`
   const sheet=plates.findIndex(ids=>ids.includes(id))
@@ -1138,16 +1313,16 @@ function miniature(id){
 }
 // Three 3x3 sheets, in the same order as the relics table.
 function relicIcon(n){
-  if(relics[n][5])return `<span aria-hidden="true" class="art sheet3 ${relics[n][5].sheet==='abbey'?'abbey-art':relics[n][5].sheet==='fair'?'fair-art':'crypt-relic'}" style="background-position:${relics[n][5].art}"></span>`
+  if(relics[n][5])return `<span aria-hidden="true" class="art sheet3 ${{abbey:'abbey-art',fair:'fair-art',company:'company-art'}[relics[n][5].sheet]||'crypt-relic'}" style="background-position:${relics[n][5].art}"></span>`
   const sheet=Math.floor(n/9),slot=n%9
   return `<span aria-hidden="true" class="art sheet3 relics${sheet}" style="background-position:${slot%3*50}% ${Math.floor(slot/3)*50}%"></span>`
 }
 function relicTile(id,note=''){
-  const r=relics[id],way=r[3]&&heroes[r[2]][7].find(s=>s[0]===r[3])[1]
-  return `<div class="relic">${relicIcon(id)}<div><b>${r[0]}</b>${way?` <i class="way">${heroes[r[2]][0]} · ${way}</i>`:''}${r[5]?` <i class="way">${r[5].from}</i>`:''}<br>${r[1]}${note}</div></div>`
+  const r=relics[id],way=r[3]?heroes[r[2]][7].find(s=>s[0]===r[3])[1]:heroes.some((x,h)=>starterOf(h)===id)?'Starting relic':''
+  return `<div class="relic">${relicIcon(id)}<div><b>${r[0]}</b>${way?` <i class="way">${heroes[r[2]][0]} · ${way}</i>`:''}${r[5]&&r[5].from?` <i class="way">${r[5].from}</i>`:''}<br>${r[1]}${note}</div></div>`
 }
 function bar(){
- return `<div class="row nav"><strong><span class="hero-emblem bar-emblem" style="background-position:${heroArts[heroIndex].col} 0%" aria-hidden="true"></span>${hero[0]} · ${hp}/${maxHP} HP · ${gold} gold</strong><button data-action="deck">Deck (${deck.length})</button><button data-action="relics">Relics (${owned.length})</button></div>`
+ return `<div class="row nav"><strong>${emblem(heroIndex,'bar-emblem')}${hero[0]} · ${hp}/${maxHP} HP · ${gold} gold</strong><button data-action="deck">Deck (${deck.length})</button><button data-action="relics">Relics (${owned.length})</button></div>`
 }
 
 // Map
@@ -1301,7 +1476,7 @@ function pickCard(title,text,filter,done,skip='Skip',back=chart,preview=false){
 function picked(i){if(phase==='pick'&&deck[i]){phase='busy';picking.done(i)}}
 function treasure(kind,title=''){
  phase='treasure';node.pending=kind
- const mine=[3,4,5,6,7,8,...relics.map((r,i)=>r[2]===heroIndex&&r[4]?i:-1).filter(i=>i>=0)].filter(id=>!has(id))
+ const mine=relicPool()
  choices=shuffle(mine).slice(0,kind==='elite'?2:3)
  // An encounter's own relic joins the usual elite choices while you don't own it.
  const own=kind==='elite'&&groups[node.enemy]&&groups[node.enemy].relic
@@ -1665,7 +1840,7 @@ function stock(){
  const cardsFor=[...['c','c','u','u','r'].map(r=>{const o=pool(r);return o[Math.floor(Math.random()*o.length)]}),...shuffle(marginalia).slice(0,1)]
  const uniq=[...new Set(cardsFor)]
  const sale=Math.floor(Math.random()*uniq.length)
- const relicOptions=shuffle([3,4,5,6,7,8,...relics.map((r,i)=>r[2]===heroIndex&&r[4]?i:-1).filter(i=>i>=0)].filter(id=>!has(id))).slice(0,2)
+ const relicOptions=shuffle(relicPool()).slice(0,2)
  return {cards:uniq.map((id,i)=>({id,cost:Math.round(price({c:48,u:72,r:130}[cards[id].r])*(i===sale?.5:1)),sale:i===sale})),
    relics:relicOptions.map(id=>({id,cost:price(relics[id][4]?165:145)})),erased:false}
 }
@@ -1763,7 +1938,7 @@ function archive(){
   '<h2>Potions</h2><p>The Alchemist gives one free and sells one more for 30 gold. Your belt holds two. In a fight, use one each turn for no energy.</p>'+Object.keys(bottles).map(k=>`<div class="relic">${bottleIcon(k,'big')}<div><b>${bottles[k][0]}</b><br>${bottles[k][3]}</div></div>`).join('')+
   '<h2>Cursed Abbey bargains</h2><p>Each relic comes with a curse. Curses can’t be played; an abbey, the merchant or the Cursed Abbey can remove them.</p>'+bargains.map(k=>relicTile(R[k],'<br><i>Comes with '+cards[curseOf(k)].n+': '+cards[curseOf(k)].t+'</i>')).join('')+
   '<h2>Wild Hunt trophies</h2><p>Each beast of the Wild Hunt gives its own trophy and 30 gold.</p>'+Object.keys(quarry).map(k=>relicTile(R[quarry[k]],'<br><i>From the '+beasts[k][0]+'</i>')).join('')+
-  heroes.map(([name,,,,,,,ways],h)=>'<h2>'+name+'</h2>'+ways.map(([key,title,about])=>'<h3>'+title+'</h3><p>'+about+'</p>'+list(Object.keys(cards).filter(id=>cards[id].h===h&&cards[id].s===key))+relics.map((r,i)=>r[2]===h&&r[3]===key?relicTile(i):'').join('')).join('')).join('')+
+  heroes.map(([name,,,,,,,ways],h)=>'<h2>'+name+'</h2>'+relicTile(starterOf(h))+ways.map(([key,title,about])=>'<h3>'+title+'</h3><p>'+about+'</p>'+list(Object.keys(cards).filter(id=>cards[id].h===h&&cards[id].s===key))+relics.map((r,i)=>r[2]===h&&r[3]===key?relicTile(i):'').join('')).join('')).join('')+
   '<h2>Keywords</h2>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'.</b> '+v+'</p>').join('')+
   '<h2>Relics for every hero</h2>'+relics.map((r,i)=>r[2]<0?relicTile(i):'').join('')+
   '<h2>Ascension</h2>'+ascensions.map((t,i)=>'<p><b>'+(i+1)+'.</b> '+t+'</p>').join('')+'</div>')
@@ -1819,9 +1994,14 @@ const chosenAsc=h=>((store.get(ASC)||{}).pick||{})[h]||0
 // It never changes how a run plays. Writes are idempotent; when storage fails it lives in memory for this visit.
 const DEEDS='gutenbergs-fable-deeds'
 // Each hero's two outfits: ID, name, picture. The first unlocks with an Act I clear, the second with the Author.
+// IDs are per hero. The Travelling Company's outfits (heroes 3 to 5) have no seals and are counted on their own.
 const looks=[[['swan','Swan Guard','expansion/knight-swan'],['lion','Lion Regent','expansion/knight-lion']],
  [['grove','Grove Keeper','expansion/wizard-grove'],['sun','Sun Reader','expansion/wizard-sun']],
- [['fox','Fox of the Fens','expansion/thief-fox'],['raven','Raven of Midnight','expansion/thief-raven']]]
+ [['fox','Fox of the Fens','expansion/thief-fox'],['raven','Raven of Midnight','expansion/thief-raven']],
+ [['rose','White Rose','expansion/doctor-rose'],['gilt','Gilded Beak','expansion/doctor-gilt']],
+ [['sky','Skylark','expansion/bard-sky'],['court','Court Musician','expansion/bard-court']],
+ [['wolf','Winter Wolf','expansion/beastmaster-wolf'],['stag','Stag King','expansion/beastmaster-stag']]]
+const original=[0,1,2],company=[3,4,5]
 // The nine seals in honours.webp, read across each row.
 const seals=[['swan','Swan Guard','0% 0%'],['grove','Grove Keeper','50% 0%'],['fox','Fox of the Fens','100% 0%'],
  ['lion','Lion Regent','0% 50%'],['sun','Sun Reader','50% 50%'],['raven','Raven of Midnight','100% 50%'],
@@ -1831,10 +2011,10 @@ let deeds=null,deedsKept=true
 const blankDeeds=()=>({v:1,seen:[],defeated:[],act1:[],won:[],seals:[],looks:{}})
 // Keeps only what this version understands; anything else in the stored profile is ignored, not deleted.
 function cleanDeeds(p){
- const d=blankDeeds(),ids=a=>Array.isArray(a)?[...new Set(a.filter(x=>typeof x==='string'&&beasts[x]))]:[],heroesOf=a=>Array.isArray(a)?[...new Set(a.filter(h=>h===0||h===1||h===2))]:[]
+ const d=blankDeeds(),ids=a=>Array.isArray(a)?[...new Set(a.filter(x=>typeof x==='string'&&beasts[x]))]:[],heroesOf=a=>Array.isArray(a)?[...new Set(a.filter(h=>Number.isInteger(h)&&h>=0&&h<heroes.length))]:[]
  d.seen=ids(p.seen);d.defeated=ids(p.defeated);d.act1=heroesOf(p.act1);d.won=heroesOf(p.won)
  d.seals=Array.isArray(p.seals)?[...new Set(p.seals.filter(x=>seals.some(z=>z[0]===x)))]:[]
- for(const h of [0,1,2]){const k=p.looks&&p.looks[h];if(k==='base'||looks[h].some(l=>l[0]===k))d.looks[h]=k}
+ for(const h of heroes.keys()){const k=p.looks&&p.looks[h];if(k==='base'||looks[h].some(l=>l[0]===k))d.looks[h]=k}
  for(const x of d.defeated)if(!d.seen.includes(x))d.seen.push(x)
  return d
 }
@@ -1849,7 +2029,7 @@ function profile(){
   catch(e){try{localStorage.setItem(DEEDS+'-unreadable',raw)}catch(e2){}}
  }
  // Wins from before the Book: an unlocked ascension of 1 or more means that hero beat the final boss.
- for(const h of [0,1,2])if(unlocked(h)>=1){note('act1',h);note('won',h)}
+ for(const h of heroes.keys())if(unlocked(h)>=1){note('act1',h);note('won',h)}
  earn()
  return deeds
 }
@@ -1864,7 +2044,8 @@ function sealDone(k){
  if(j>=0)return d.won.includes(j)
  if(k==='scholar')return d.seen.length>=SCHOLAR
  if(k==='hunt')return quarries.every(x=>d.defeated.includes(x))
- if(k==='crowns')return [0,1,2].every(h=>d.won.includes(h))
+ // Three Crowns stays with the first three heroes.
+ if(k==='crowns')return original.every(h=>d.won.includes(h))
 }
 // Awards every seal now earned and returns the new ones. Called at fight outcomes, before rewards or a save clear.
 function earn(){const d=profile(),fresh=seals.map(z=>z[0]).filter(k=>!d.seals.includes(k)&&sealDone(k));if(fresh.length){d.seals.push(...fresh);keepDeeds()}return fresh}
@@ -1874,12 +2055,12 @@ function sealHow(k){
  if(j>=0)return `Defeat the Author as the ${heroes[j][0]}.`
  if(k==='scholar')return `See ${SCHOLAR} different creatures in fights: ${Math.min(SCHOLAR,d.seen.length)} of ${SCHOLAR}.`
  if(k==='hunt'){const left=quarries.filter(x=>!d.defeated.includes(x));return `Defeat the Hartboar, the Moon Stag and the Cockatrice.${left.length&&left.length<3?' Still to hunt: '+left.map(x=>beasts[x][0]).join(', ')+'.':''}`}
- if(k==='crowns'){const left=[0,1,2].filter(h=>!d.won.includes(h));return `Win a run with each hero.${left.length&&left.length<3?' Still to win: '+left.map(h=>heroes[h][0]).join(', ')+'.':''}`}
+ if(k==='crowns'){const left=original.filter(h=>!d.won.includes(h));return `Win a run with the Knight, the Wizard and the Thief.${left.length&&left.length<3?' Still to win: '+left.map(h=>heroes[h][0]).join(', ')+'.':''}`}
 }
 // A look is worn only when chosen in the wardrobe and unlocked. 'base' is the hero's own picture.
 const lookOpen=(h,k)=>k==='base'||(k===looks[h][0][0]&&profile().act1.includes(h))||(k===looks[h][1][0]&&profile().won.includes(h))
 const chosenLook=h=>{const k=profile().looks[h];return k&&lookOpen(h,k)?k:'base'}
-const heroArt=(h,k)=>{const l=looks[h].find(x=>x[0]===k);return l?l[2]:heroes[h][0].toLowerCase()}
+const heroArt=(h,k)=>{const l=looks[h].find(x=>x[0]===k);return l?l[2]:heroPics[h]}
 // The next thing to aim for: this hero's outfits first, then the shared seals.
 function nextGoal(h){
  const d=profile()
@@ -1899,19 +2080,22 @@ function honours(all,withScene){
 }
 // The Book itself. From the map it is read-only: a run keeps the look it started with.
 function deedsBook(read){
- const d=profile(),outfits=[0,1,2].reduce((a,h)=>a+(d.act1.includes(h)?1:0)+(d.won.includes(h)?1:0),0)
- show(`<h2>The Book of Deeds</h2><p><i>The owl keeps every tale, even the ones that ended badly.</i></p><p class="deeds-sum"><b>${d.seals.length} of 9</b> seals · <b>${outfits} of 6</b> outfits · <b>${d.seen.length} of ${collection.length}</b> creatures seen · ${d.defeated.length} defeated</p>`+
+ const d=profile(),outfits=hs=>hs.reduce((a,h)=>a+(d.act1.includes(h)?1:0)+(d.won.includes(h)?1:0),0)
+ show(`<h2>The Book of Deeds</h2><p><i>The owl keeps every tale, even the ones that ended badly.</i></p><p class="deeds-sum"><b>${d.seals.length} of 9</b> seals · <b>${outfits(original)} of 6</b> outfits · <b>${outfits(company)} of 6</b> Travelling Company outfits · <b>${d.seen.length} of ${collection.length}</b> creatures seen · ${d.defeated.length} defeated</p>`+
   `<p class="deeds-local">${deedsKept?'Kept in this browser only.':'This browser isn’t saving the Book right now, so progress lasts only until you close the page.'}</p>`+
-  `<div class="deeds-next">${[0,1,2].map(h=>`<p><b>${heroes[h][0]}:</b> ${nextGoal(h)}</p>`).join('')}</div>`+
+  `<div class="deeds-next">${heroes.map((x,h)=>`<p><b>${x[0]}:</b> ${nextGoal(h)}</p>`).join('')}</div>`+
   `<div class="choices"><button class="action" data-action="wardrobe" data-index="${read?1:0}">Wardrobe</button><button class="action" data-action="collection" data-index="${read?1:0}">Bestiary collection</button></div>`+
   `<div class="seals">${seals.map(z=>sealTile(z[0])).join('')}</div>`)
 }
 function wardrobe(read){
- show(deedsScene('100% 100%')+`<h2>Wardrobe</h2><p>A look changes only the picture: cards, traits and stats stay the same. A run keeps the look it started with.</p>`+[0,1,2].map(h=>`<h3>${heroes[h][0]}</h3><div class="looks">`+
-  [['base','Original',heroes[h][0].toLowerCase()],...looks[h]].map(([k,name,pic],i)=>{const open=lookOpen(h,k),worn=chosenLook(h)===k
+ const shelfOf=hs=>hs.map(h=>`<h3>${heroes[h][0]}</h3><div class="looks">`+
+  [['base','Original',heroPics[h]],...looks[h]].map(([k,name,pic],i)=>{const open=lookOpen(h,k),worn=chosenLook(h)===k
    const how=i===1?`Clear Act I as the ${heroes[h][0]}.`:`Defeat the Author as the ${heroes[h][0]}.`
    return `<div class="look ${open?'':'locked'} ${worn?'worn':''}"><img src="assets/${pic}.webp" alt="The ${heroes[h][0]}: ${name}"><b>${name}</b>`+
-    (!open?`<span class="how">Locked. ${how}</span>`:worn?'<span class="state">Wearing</span>':read?'<span class="state">Unlocked</span>':`<button class="action" data-action="wear" data-index="${h*3+i}">Wear ${name}</button>`)+'</div>'}).join('')+'</div>').join('')+
+    (!open?`<span class="how">Locked. ${how}</span>`:worn?'<span class="state">Wearing</span>':read?'<span class="state">Unlocked</span>':`<button class="action" data-action="wear" data-index="${h*3+i}">Wear ${name}</button>`)+'</div>'}).join('')+'</div>').join('')
+ const d=profile(),count=hs=>hs.reduce((a,h)=>a+(d.act1.includes(h)?1:0)+(d.won.includes(h)?1:0),0)
+ show(deedsScene('100% 100%')+`<h2>Wardrobe</h2><p>A look changes only the picture: cards, traits and stats stay the same. A run keeps the look it started with.</p>`+
+  shelfOf(original)+`<h2 class="company-head">The Travelling Company · ${count(company)} of 6 outfits</h2>`+shelfOf(company)+
   (read?'<p><i>Change looks from the title screen.</i></p>':'')+`<button data-action="deeds" data-index="${read?1:0}">Back to the Book</button>`)
 }
 // Wearing a look is an explicit choice, outside a run.
