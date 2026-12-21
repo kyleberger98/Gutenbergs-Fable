@@ -456,12 +456,12 @@ dialog .vignette.deeds{width:clamp(100px,18vh,150px)}
 /* The weather layer sits above the battlefield and behind every fighter, and never takes a click. */
 .weather{position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden;container-type:size}
 .weather span{position:absolute;width:clamp(16px,2.6vw,30px);aspect-ratio:1;background:url(assets/expansion/road-motes.webp) no-repeat;background-size:300% 200%;animation-timing-function:linear;animation-iteration-count:infinite;opacity:.85}
-.weather.leaf span{animation-name:mote-leaf}
-.weather.ribbon span{animation-name:mote-ribbon;width:clamp(22px,3.4vw,40px)}
-.weather.ember span{animation-name:mote-ember;width:clamp(12px,1.9vw,22px)}
-.weather.snow span{animation-name:mote-snow;width:clamp(12px,2vw,24px)}
-.weather.ink span{animation-name:mote-ink;animation-timing-function:ease-in;width:clamp(10px,1.6vw,18px)}
-.weather.feather span{animation-name:mote-feather}
+.weather.sky-leaf span{animation-name:mote-leaf}
+.weather.sky-ribbon span{animation-name:mote-ribbon;width:clamp(22px,3.4vw,40px)}
+.weather.sky-ember span{animation-name:mote-ember;width:clamp(12px,1.9vw,22px)}
+.weather.sky-snow span{animation-name:mote-snow;width:clamp(12px,2vw,24px)}
+.weather.sky-ink span{animation-name:mote-ink;animation-timing-function:ease-in;width:clamp(10px,1.6vw,18px)}
+.weather.sky-feather span{animation-name:mote-feather}
 .weather span.still{animation:none}
 .sky-paused .weather span{animation-play-state:paused}
 @keyframes mote-leaf{0%{transform:translate(0,0) rotate(-25deg)}25%{transform:translate(3cqw,30cqh) rotate(20deg)}50%{transform:translate(-2cqw,58cqh) rotate(-15deg)}75%{transform:translate(3cqw,86cqh) rotate(25deg)}100%{transform:translate(0,115cqh) rotate(-20deg)}}
@@ -480,3 +480,46 @@ dialog .vignette.deeds{width:clamp(100px,18vh,150px)}
 .sky-block{display:inline-block;margin-left:8px;padding:0 6px;border-radius:4px;background:#254c72;color:#fff;font-size:12px;white-space:nowrap}
 .card .cost.spill{background:#1d1a24;color:#ffdd8a}
 @media(max-width:720px){.sky-note{font-size:12px;gap:6px}.sky-note .road-sign{width:28px}}
+/* The Second Telling: the half-HP tick, the form and counter notes, the page-turn flourish and the strike art. */
+.hp-track{position:relative;display:block}
+.half-tick{position:absolute;left:50%;top:-3px;bottom:-3px;width:3px;margin-left:-1px;background:#2b1a10;border:1px solid #ffe4a8;border-radius:1px;pointer-events:none}
+.form-note{font-style:normal;font-weight:bold;color:#7a2a1a}
+.sig-note{font-style:normal;color:#5b1a10}
+.foe.turned .seal{box-shadow:0 0 0 2px #ffc143}
+.unit img.turning{animation:page-turn .6s ease-out}
+@keyframes page-turn{0%{transform:scaleX(.2) skewY(-6deg);opacity:.3;filter:sepia(1) brightness(1.4)}60%{transform:scaleX(1.06);opacity:1}100%{transform:none;filter:none}}
+.strike-art{width:140px;height:140px;margin:-70px;opacity:0;background:url(assets/expansion/phase-strikes.webp) no-repeat;background-size:300% 200%;filter:drop-shadow(0 0 2px #fff6dc) drop-shadow(0 0 4px #fff6dc) drop-shadow(1px 1px 0 #2b1a10)}
+@media (prefers-reduced-motion:reduce){.unit img.turning{animation:none}.strike-art{display:none}}
+.second-line{display:block;margin-top:4px;font-size:14px}
+.second-pic{width:64px;height:64px;object-fit:contain;float:right;margin:0 0 4px 8px}
+/* Phones: the combat hand is one swipeable row, so the hand, Energy and End turn stay on screen together. */
+.hand-hint{display:none}
+@media(max-width:720px){
+ .combat-hand{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;gap:6px;margin:4px 0 0;padding:2px 0 8px}
+ .combat-hand>.card{flex:0 0 30%;width:auto;min-height:128px;scroll-snap-align:start}
+ .combat-hand .card .drawing{width:56px}
+ .combat-hand .card b{margin:2px 2px}
+ .hand-hint{display:block;margin:0;font-size:12px;font-style:italic;text-align:center;color:#e8d3a6}
+ main:has(.combat-hand) #log{font-size:14px;margin:2px 0;line-height:1.3}
+ main:has(.combat-hand) .sky-note{margin:0}
+ .combat-hand::-webkit-scrollbar{height:6px}
+ .combat-hand::-webkit-scrollbar-thumb{background:#c9a46a;border-radius:3px}
+}
+/* The closing page's summary. */
+.tale-summary{max-width:760px;margin:18px auto;padding:14px 18px;background:#fff6df;color:#3b2214;border:1px solid #c9a46a;border-radius:6px;text-align:left}
+.tale-summary h2{margin-top:0;text-align:center}
+.tale-summary h3{margin:14px 0 6px;font-size:17px;color:#782d1e}
+.tale-stats{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.tale-stats span{padding:4px 10px;border:1px solid #c9a46a;border-radius:4px;background:#fbe9c4;font-size:14px}
+.tale-bosses{display:flex;flex-wrap:wrap;gap:12px}
+.tale-bosses figure{margin:0;width:110px;text-align:center;font-size:12px}
+.tale-bosses img{height:80px;object-fit:contain;object-position:50% 100%}
+.tale-deck{columns:2 220px;column-gap:20px;margin:0;padding:0;list-style:none;font-size:14px}
+.tale-deck li{break-inside:avoid;padding:2px 0;border-bottom:1px dotted #d6bb8c}
+.tale-deck li.plus{color:#2f6b3a}
+.tale-deck li.curse{color:#7a2a1a}
+.tale-deck .tale-cost{color:#6b4a2a;font-size:12px}
+.tale-relics{display:flex;flex-wrap:wrap;gap:8px}
+.tale-relic{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:2px 8px 2px 2px;border:1px solid #d6bb8c;border-radius:20px;background:#fbe9c4}
+.tale-relic .art{width:28px;margin:0}
+.tale-again{justify-content:center;margin:12px 0 24px}

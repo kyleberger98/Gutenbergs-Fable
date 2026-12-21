@@ -106,7 +106,7 @@ const alive=()=>foes.filter(e=>e.hp>0)
 // Intents are chosen at the start of each player turn and locked until the enemy acts.
 const intentOf=e=>e.intent||e.hits[(turn-1)%e.hits.length]
 // The False Saint's cup penalty adds to her Poisoned Grace; frost is subtracted once, after it.
-const swingOf=e=>{const [label,n]=intentOf(e);const add=label==='Poisoned Grace'?e.penalty||0:label==='Moonfall'?e.armor:0;return n?Math.max(0,n+add-e.frost):0}
+const swingOf=e=>{const [label,n]=intentOf(e);const add=(label==='Poisoned Grace'?e.penalty||0:label==='Moonfall'?e.armor:0)+(n?sigBonus(e):0);return n?Math.max(0,n+add-e.frost):0}
 // A raised pavise turns single-target attacks on the guard's allies onto the guard.
 const guardFor=e=>foes.find(g=>g!==e&&g.hp>0&&g.raised)
 function retarget(){if(!T||T.hp<=0)T=alive()[0]||T;return T}
@@ -309,7 +309,8 @@ async function useArt(k){
   const drew=hand.length-was.cards
   const parts=[r.dealt&&(r.all&&foes.length>1?r.dealt+' damage in all':r.dealt+' damage to '+t.name),block>was.block&&'+'+(block-was.block)+' block',t.burn>statusWas[0]&&t===aim&&'+'+(t.burn-statusWas[0])+' burn',t.frost>statusWas[1]&&t===aim&&'+'+(t.frost-statusWas[1])+' frost',
     drew>0&&'+'+drew+(drew>1?' cards':' card'),hp>was.hp&&'+'+(hp-was.hp)+' HP',energy>was.energy&&'+'+(energy-was.energy)+' energy',skill.lyre&&!was.lyre&&`Golden Lyre: +${artNums.lyre} Beat${artNums.lyre>1?'s':''}`]
-  log=opt.name+' · '+parts.filter(Boolean).join(' · ')+fallNote+takeSting()
+  log=opt.name+' · '+parts.filter(Boolean).join(' · ')+fallNote+takeSting()+turnPages()
+  saveFight()
   fx={uid:t.uid,swing:0}
   await resolveMove(opt.mv,Math.max(0,lives[foes.indexOf(t)]-Math.max(0,t.hp)),Math.max(0,block-was.block),Math.max(0,hp-was.hp),0)
   if(!alive().length)return win()
@@ -374,7 +375,8 @@ async function drink(code){
   if(k==='amber'){block+=12;move='shield';text='+12 block'}
   if(k==='frost'){for(const e of alive())addFrost(3,e);move='moon';text='+3 frost on every enemy'}
   if(k==='wine'){drawN(3);move='dodge';text=`+${hand.length-was.cards} cards`}
-  log=bottles[k][0]+' · '+text+fallNote+takeSting()
+  log=bottles[k][0]+' · '+text+fallNote+takeSting()+turnPages()
+  saveFight()
   fx={uid:aim.uid,swing:0}
   await resolveMove(move,dealt,Math.max(0,block-was.block),Math.max(0,hp-was.hp))
   if(!alive().length)return win()
@@ -412,6 +414,47 @@ function chooseIntent(e){
   return next
 }
 // An enemy fell to damage (not flight). Rings the Passing Bell, starts or cancels the raise, scatters the court or the imps.
+// The Second Telling: in boss fights each act boss turns a page at half HP, by exact ID (the Eyrie Griffin and the
+// Illuminator never do). cell: its signature strike in phase-strikes.webp (3 × 2, in this order). The brief's proposed numbers.
+const secondForms={
+ redwing:{form:'Scarlet Gale',sig:'Dive',bonus:3,cell:'0% 0%',rule:'Dive gains 3 damage unless you end your turn with at least 8 Block.'},
+ blackknight:{form:'Splintered Oath',sig:'Open Steel',bonus:3,cell:'50% 0%',rule:'An intact guard adds 3 to Open Steel. Break the Raven Guard to keep the swing at 12.'},
+ jester:{form:'Last Masque',sig:'Encore',bonus:3,cell:'100% 0%',rule:'Encore gains 3 damage if you play a fourth card that turn.'},
+ dragon:{form:'Crownfire',sig:'Inferno',bonus:4,cell:'0% 100%',rule:'Inferno gains 4 damage unless you play two Attacks that turn.'},
+ saint:{form:'Broken Halo',sig:'Judgment',bonus:3,cell:'50% 100%',rule:'Judgment gains 3 damage if you heal HP that turn. The cup’s penalty is separate.'},
+ author:{form:'The Final Word',sig:'Full Stop',bonus:4,cell:'100% 100%',rule:'Full Stop gains 4 damage if you spend your last Energy that turn.'}
+}
+const secondNums={gale:8,encore:4,inferno:2}
+const foeArt=e=>e.turned?'expansion/phase-'+e.id:artOf(e.id)
+// HP healed during the player's turn, for the Broken Halo. Reset when a turn begins.
+let healedTurn=0
+// Turns every boss now at or under half its starting maximum, once. Called only after a whole card, ability, potion or
+// damage step, so repeats and multi-hits finish first and lethal damage wins: a fallen boss never turns.
+// Its current intent stays as chosen; the signature applies to intents chosen from the next turn on.
+function turnPages(){
+  let said=''
+  for(const e of foes)if(e.second&&!e.turned&&e.hp>0&&2*e.hp<=e.max){
+    const f=secondForms[e.id];e.turned=true;e.justTurned=true;note('forms',e.id)
+    said+=` The page turns: ${e.name} becomes ${f.form}. ${f.rule}`
+  }
+  return said
+}
+// Whether the signature applies to this foe's current intent, and what the player can do about it right now.
+// Block and Energy are read as End Turn would see them: after the weather, before discards.
+function sigCheck(e){
+  const f=secondForms[e.id],N=secondNums,b=f.bonus
+  switch(e.id){
+   case 'redwing':{const w=weatherEnd(),at=Math.max(0,block+(w?w.delta:0));return at>=N.gale?{bonus:0,text:`${at} Block at End Turn holds it off`}:{bonus:b,text:`End with ${N.gale} Block to remove ${b} (${at} now)`}}
+   case 'blackknight':return e.broken?{bonus:0,text:'The guard broke: held at '+e.steelLow[1]}:{bonus:b,text:`The guard held: +${b}`}
+   case 'jester':return played>=N.encore?{bonus:b,text:`${played} cards played: +${b}`}:{bonus:0,text:`${played} of 3 cards played · a fourth adds ${b}`}
+   case 'dragon':return attacks>=N.inferno?{bonus:0,text:`${attacks} Attacks played: no bonus`}:{bonus:b,text:`Play ${N.inferno-attacks} more Attack${N.inferno-attacks>1?'s':''} to remove ${b}`}
+   case 'saint':return healedTurn>0?{bonus:b,text:`You healed this turn: +${b}`}:{bonus:0,text:`Healing this turn adds ${b}`}
+   case 'author':return energy<=0?{bonus:b,text:`No Energy left: +${b}`}:{bonus:0,text:`Keep 1 Energy to avoid +${b} (${energy} left)`}
+  }
+  return {bonus:0,text:''}
+}
+// Live during the player's turn, fixed once End Turn locks. Never stacked per hit or per render.
+const sigBonus=e=>!e.sigOn?0:e.sigLocked!=null?e.sigLocked:sigCheck(e).bonus
 function onFall(e){
   slay(e.id)
   if(has('bell')&&!bellRung){bellRung=true;block+=5;fallNote=' The Passing Bell rings: +5 block.'}
@@ -426,7 +469,10 @@ function damageFoe(e,n){
   if(was>0&&e.hp<=0)onFall(e)
 }
 function bestiary(){
- const row=(id,rank)=>{const [name,,,tip,o={}]=beasts[id];return `<div class="relic beast ${o.elder?'elder':''}"><img src="assets/${artOf(id)}.webp" alt=""><div><b>${name}</b> · ${rank}<br>${tip}</div></div>`}
+ // A boss's second form keeps its first-form picture here until the player has seen the page turn.
+ const second=id=>{const f=secondForms[id];if(!f)return '';const seen=profile().forms.includes(id)
+   return `<br><span class="second-line">${seen?`<img class="second-pic" src="assets/${'expansion/phase-'+id}.webp" alt="${f.form}">`:''}<i>At half HP in a boss fight${seen?` it becomes ${f.form}`:', a second form'}.</i> ${f.rule}</span>`}
+ const row=(id,rank)=>{const [name,,,tip,o={}]=beasts[id];return `<div class="relic beast ${o.elder?'elder':''}"><img src="assets/${artOf(id)}.webp" alt=""><div><b>${name}</b> · ${rank}<br>${tip}${second(id)}</div></div>`}
  // Act III lists only its own fighters; its first two days reuse the Crown Road's.
  show('<h2>Bestiary</h2><p>The full tactics guide. <button data-action="collection" data-index="0">Your collection</button></p>'+acts.map(a=>'<h3>Act '+a.numeral+': '+a.name+'</h3>'+(a.note?'<p>'+a.note+'</p>':'')+(a.shown||[...a.battle,...a.elite,...a.bosses]).map(id=>{
    const rank=a.shown&&a.bosses.includes(id)?'The final boss':a.bosses.includes(id)?'Boss, one per run':id===a.midboss?'Elite, on every road on day 3':id==='imp'?'Painted by the Mad Illuminator':a.elite.includes(id)?'Elite':'Duel',g=groups[id]
@@ -662,7 +708,7 @@ function show(html){
   if(!modal.open)modal.showModal()
   modal.scrollTop=0
 }
-document.querySelector('#help').onclick=()=>show('<h2>How to play</h2><p>Choose a hero and follow the gold-rimmed stops up the map to defeat the guardian of the King’s Road, take the Crown Road to its master, then climb to the Last Scriptorium, where the Author waits. The map shows which boss waits at the end of each road. Tap a card to play it. The red tab shows its energy cost. You get 3 energy each turn.</p><p>Check the enemy’s next attack. Block absorbs damage for one turn. Burn hurts the enemy before it attacks, then drops by 1.</p><p>End your turn to discard your hand and draw five more. The discard pile reshuffles when needed. Win a duel for gold and a card. Elites also grant relics. Visit abbeys to heal, erase a card or illuminate one. Vaults offer relics and scribes offer free cards. Merchants sell cards, relics and erasures for gold, and wayside stops hold small stories with choices. Your run saves after every stop, so you can close the page and continue later.</p><p>When more than one enemy appears, tap an enemy, or Tab to it and press Enter, to aim your attacks. Arrow keys switch targets. A raised pavise sends attacks on the guard’s allies to the guard; Pierce gets past it and Cleave hits every enemy.</p><p>Each hero has an ability beside their portrait, used once per turn at no energy cost: the Knight spends Resolve earned by blocking blows, the Wizard casts a spell woven from two schools of magic, and the Thief spends the Combo built by playing cards. Tap it to see the choices.</p><p>The Travelling Company joins the road with three more heroes. The Plague Doctor banks Doses from cards for a Poultice or a Black Draught. The Bard earns a Beat each time an attack follows a skill or a skill follows an attack, then spends them on a Refrain or a Finale. The Beastmaster sends the Falcon, the Bear or the Wolf each turn; the one sent rests through the next turn.</p><p>Each enemy shows its intent for the turn; a Bone Cantor spends a turn raising its fallen Levy unless you stop it, the Rat King’s court flees when he falls, and the Mad Illuminator’s imps dissolve with him. On a Redaction turn the Author marks the leftmost card in your hand: play it that turn or it is sealed until his next turn ends. Before the final battle you take one material for the Author’s fight: Gold Leaf gives you 12 extra block on your first turn, Scarlet Ink starts him with 6 burn, and Binder’s Shears stop his first Redaction from marking a card.</p><p>Each starting card has two illuminated editions: the gilded card or an alternate edition with its own rules. A Printing House on the King’s Road and the Crown Road prints a copy of a card for 65 gold or writes a margin note on one for 35. A note works on that copy’s first play in each fight.</p><p>Two new stops sit on the King’s Road and the Crown Road. The Alchemist gives a free potion and sells one more for 30 gold; your belt holds two, and in a fight you can use one each turn for no energy. The Cursed Abbey offers a relic bound to a curse card, or lifts a curse you already carry.</p><p>Some stops carry a second choice, shown with a small badge: the Gambler’s higher or lower, the Tournament’s three duels, the Ruined Library’s cards from other heroes, and in Act II a roaming beast to hunt for its trophy. Choosing the stop shows both before you commit.</p><p>Every fight takes place on its road’s battlefield, under its own weather. After the first day, the weather sets one rule for turn 3 of each fight, shown under the turn number from the start: Briars on the King’s Road, Broken Lance at the Tournament, Hot Coals on the Crown Road, Whiteout in the Wild Hunt, Ink Spill in the Last Scriptorium and Eclipse against the Author. On turn 3 it shows what ending the turn would do; Block changes once, when you end it.</p><p>Each hero drafts only their own cards. The Knight, the Wizard and the Thief build around three strategies each; mix them, as the strongest decks join two together. Each member of the Travelling Company has one strategy built around their ability.</p>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'.</b> '+v+'</p>').join(''))
+document.querySelector('#help').onclick=()=>show('<h2>How to play</h2><p>Choose a hero and follow the gold-rimmed stops up the map to defeat the guardian of the King’s Road, take the Crown Road to its master, then climb to the Last Scriptorium, where the Author waits. The map shows which boss waits at the end of each road. Tap a card to play it. The red tab shows its energy cost. You get 3 energy each turn.</p><p>Check the enemy’s next attack. Block absorbs damage for one turn. Burn hurts the enemy before it attacks, then drops by 1.</p><p>End your turn to discard your hand and draw five more. The discard pile reshuffles when needed. Win a duel for gold and a card. Elites also grant relics. Visit abbeys to heal, erase a card or illuminate one. Vaults offer relics and scribes offer free cards. Merchants sell cards, relics and erasures for gold, and wayside stops hold small stories with choices. Your run saves after every stop, so you can close the page and continue later.</p><p>When more than one enemy appears, tap an enemy, or Tab to it and press Enter, to aim your attacks. Arrow keys switch targets. A raised pavise sends attacks on the guard’s allies to the guard; Pierce gets past it and Cleave hits every enemy.</p><p>Each hero has an ability beside their portrait, used once per turn at no energy cost: the Knight spends Resolve earned by blocking blows, the Wizard casts a spell woven from two schools of magic, and the Thief spends the Combo built by playing cards. Tap it to see the choices.</p><p>The Travelling Company joins the road with three more heroes. The Plague Doctor banks Doses from cards for a Poultice or a Black Draught. The Bard earns a Beat each time an attack follows a skill or a skill follows an attack, then spends them on a Refrain or a Finale. The Beastmaster sends the Falcon, the Bear or the Wolf each turn; the one sent rests through the next turn.</p><p>Each enemy shows its intent for the turn; a Bone Cantor spends a turn raising its fallen Levy unless you stop it, the Rat King’s court flees when he falls, and the Mad Illuminator’s imps dissolve with him. On a Redaction turn the Author marks the leftmost card in your hand: play it that turn or it is sealed until his next turn ends. Before the final battle you take one material for the Author’s fight: Gold Leaf gives you 12 extra block on your first turn, Scarlet Ink starts him with 6 burn, and Binder’s Shears stop his first Redaction from marking a card.</p><p>Each starting card has two illuminated editions: the gilded card or an alternate edition with its own rules. A Printing House on the King’s Road and the Crown Road prints a copy of a card for 65 gold or writes a margin note on one for 35. A note works on that copy’s first play in each fight.</p><p>Two new stops sit on the King’s Road and the Crown Road. The Alchemist gives a free potion and sells one more for 30 gold; your belt holds two, and in a fight you can use one each turn for no energy. The Cursed Abbey offers a relic bound to a curse card, or lifts a curse you already carry.</p><p>Some stops carry a second choice, shown with a small badge: the Gambler’s higher or lower, the Tournament’s three duels, the Ruined Library’s cards from other heroes, and in Act II a roaming beast to hunt for its trophy. Choosing the stop shows both before you commit.</p><p>Every act boss has a second form. When a boss fight brings it to half HP or less (the tick on its health bar), it turns a page as soon as the card or blow that did it has finished: the picture changes, and from its next turn one signature attack grows unless you answer it. The rule is shown when the fight starts, and the attack shows its counter beside it, for example Inferno 29 · Play 1 more Attack to remove 4.</p><p>Every fight takes place on its road’s battlefield, under its own weather. After the first day, the weather sets one rule for turn 3 of each fight, shown under the turn number from the start: Briars on the King’s Road, Broken Lance at the Tournament, Hot Coals on the Crown Road, Whiteout in the Wild Hunt, Ink Spill in the Last Scriptorium and Eclipse against the Author. On turn 3 it shows what ending the turn would do; Block changes once, when you end it.</p><p>Each hero drafts only their own cards. The Knight, the Wizard and the Thief build around three strategies each; mix them, as the strongest decks join two together. Each member of the Travelling Company has one strategy built around their ability.</p>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'.</b> '+v+'</p>').join(''))
 document.querySelector('#home').onclick=()=>{
   if(resolving)return
   if(!['title','menu','finished'].includes(phase)) show('<p>Abandon this run?</p><button data-action="abandon">Return to title</button> ')
@@ -677,7 +723,7 @@ function menu(){
 }
 function start(i){
   heroIndex=i;hero=heroes[i];asc=Math.min(chosenAsc(i),unlocked(i))
-  maxHP=hero[1]-(asc>=5?5:0);hp=maxHP;stage=battles=0;owned=[starterOf(i)];gold=99;act=1;removeCost=75;seen=[];belt=[null,null]
+  maxHP=hero[1]-(asc>=5?5:0);hp=maxHP;stage=battles=0;owned=[starterOf(i)];gold=99;tally={duels:0,elites:0,bosses:[]};act=1;removeCost=75;seen=[];belt=[null,null]
  look=chosenLook(i);sealsAtStart=profile().seals.slice();sealsShown=[]
   road=generate();trail=[];node=null
   deck=['cut','cut','cut','cut','guard','guard','guard',hero[5],hero[5],hero[6]]
@@ -702,7 +748,8 @@ function makeFoe(id,start){
   const fallback=o.swipe?['Swipe',lift(o.swipe),'claw']:o.calls?moves.find(h=>h[0]===o.calls.fallback):null
   return {uid:'e'+(uidNext++),id,name,max,hp:max,o,hits:moves,fallback,
     burn:start&&has(8)?5:0,frost:start&&has('crown')?5:0,mark:start&&has('horn')?3:0,armor:0,raised:!!o.guard,
-    called:0,chargeLow:o.boar?['Charge',lift(12),'charge']:null,rootDmg:0,steelLow:o.knight?['Open Steel',lift(12),'axe']:null,penalty:0,broken:false}
+    called:0,chargeLow:o.boar?['Charge',lift(12),'charge']:null,rootDmg:0,steelLow:o.knight?['Open Steel',lift(12),'axe']:null,penalty:0,broken:false,
+    second:stage===2&&!!secondForms[id],turned:false,justTurned:false,sigOn:false,sigLocked:null}
 }
 // The fighter for this stop: the Tournament's current round or the hunted beast when that was chosen.
 const foeId=()=>node.took==='alt'&&node.alt==='tournament'?bouts[(node.tourney||{round:0}).round]:node.took==='alt'&&node.hunt?node.hunt:node.enemy
@@ -777,7 +824,7 @@ document.addEventListener('visibilitychange',()=>{
 })
 function weatherLayer(){
   const f=battlefields[field],k=f.mote,still=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,d=motes[k],t=skyTime()
-  return `<div class="weather ${k}" aria-hidden="true">`+moteSpots[k].map(([x,y],i)=>{
+  return `<div class="weather sky-${k}" aria-hidden="true">`+moteSpots[k].map(([x,y],i)=>{
     if(still){const [rx,ry]=k==='ribbon'?[8+i*15,4+i%3*5]:moteRest[i];return `<span class="still" style="left:${rx}%;top:${ry}%;background-position:${f.cell}"></span>`}
     return `<span style="left:${x}%;top:${y}%;background-position:${f.cell};animation-duration:${d}s;animation-delay:-${((t+i*d/6)%d).toFixed(2)}s"></span>`}).join('')+'</div>'
 }
@@ -802,6 +849,7 @@ function fight(){
   valor=has('lion')?2:0;lost=nextEnergy=0;echo=0;mirror=has('mirror')
   P={fortress:0,vow:0,shirt:0,bloodvow:0,everburn:0,font:0,permafrost:0,cuts:0,cutpurse:0,hunter:0}
   pile=shuffle(deck);discard=[];hand=[];log=groups[who]?groups[who].tip:beasts[members[0]][3]
+  const second=foes.find(e=>e.second);if(second)log+=` At half HP it becomes ${secondForms[second.id].form}: ${secondForms[second.id].rule}`
   begin()
 }
 function begin(){
@@ -815,7 +863,8 @@ function begin(){
   block+=(has(0)?2:0)+(turn===1&&has(3)?6:0)
   valor+=P.vow
   for(const e of alive()){if(P.permafrost)addFrost(P.permafrost,e);if(P.hunter)addMark(P.hunter,e)}
-  for(const e of alive()){e.fresh=false;e.intent=chooseIntent(e)}
+  for(const e of alive()){e.fresh=false;e.intent=chooseIntent(e);e.sigOn=!!(e.turned&&e.intent[0]===secondForms[e.id].sig);e.sigLocked=null}
+  healedTurn=0
   // A sealed card returns to the discard pile before the draw that follows the next enemy phase. Tokens just vanish.
   if(redact.state==='sealed'&&turn>=redact.until){if(!cd(redact.card).tok)discard.push(redact.card);freshRedact()}
   const wager=alive().some(e=>e.o.jester&&intentOf(e)[0]==='Fool’s Wager')
@@ -833,7 +882,8 @@ function begin(){
   }
   if(turn===1&&material==='leaf'){block+=12;matSpent=true}
   if(turn===2&&has('antler'))block+=6
-  log+=takeSting()
+  log+=takeSting()+turnPages()
+  saveFight()
   render()
 }
 // Combat helpers used by card effects and relics. Damage and statuses land on T.
@@ -950,7 +1000,20 @@ async function animateMove(move,damage,defense=0,healed=0,fire=0,enemy=false){
   const shot=(shape,color,angle=0,high=0)=>mark(shape,x,y-high,color,0,1,angle,delta,high)
   const step=enemy&&!fx.swing?0:move==='dodge'?-.17:move==='burn'?0:(damage||enemy) ? .19 : .035
   if(step&&!['charge','gore','dive'].includes(move))run(from,[{transform:'none'},{transform:`translate(${delta*step}px,-4px)`,offset:.45},{transform:'none'}],380)
-  switch(move){
+  // The Second Telling: a second-form signature uses its own cell of phase-strikes.webp in place of the generic projectile,
+  // timed inside the usual hit. Decorative, never clickable, removed with the other overlays. Skipped with reduced motion.
+  const sig=enemy&&fx.sig&&secondForms[fx.sig]
+  const strike=(x0,y0,frames,duration,delay=0)=>{const el=place(x0,y0,'strike-art');el.style.backgroundPosition=sig.cell
+    run(el,frames.map(([dx,dy,turn,size,o],k)=>({transform:`translate(${dx}px,${dy}px) rotate(${turn}deg) scale(${size*scale})`,opacity:o,offset:k/(frames.length-1)})),duration,delay)}
+  if(sig)switch(fx.sig){
+    case 'redwing':run(from,[{transform:'translateY(-42px)'},{transform:'translateX('+delta*.56+'px)'},{transform:'none'}],450);strike(tx+30*scale,ty-70,[[0,0,-25,.8,0],[0,45,0,1,1],[6,80,18,1,0]],380,80);break
+    case 'blackknight':strike(tx+30*scale,ty,[[-60,-55,-10,.9,0],[-10,-8,0,1,1],[45,40,8,1,0]],360,90);break
+    case 'jester':strike(x,y,[[0,0,0,.7,0],[delta*.5,-24,-14,1,1],[delta,0,-32,1,0]],380,20);break
+    case 'dragon':strike(x,y,[[0,0,0,.7,0],[delta*.55,-6,0,1,1],[delta,0,0,1.1,0]],330,20);break
+    case 'saint':strike(tx+30*scale,ty-90,[[0,0,0,.8,0],[0,80,0,1,1],[0,92,0,1,0]],360,60);break
+    case 'author':strike(tx+30*scale,ty,[[0,0,-8,1.6,0],[0,0,0,1,1],[0,0,0,1,0]],380,120);break
+  }
+  else switch(move){
     case 'raise':mark('star',x,y,gilt,0,1.3);mark('cross',tx,ty,'#f3ead2',120,.9);break
     case 'summon':mark('star',x,y,gilt,0,1.2);break
     case 'boltShot':case 'volley':
@@ -1010,6 +1073,7 @@ const sumHP=()=>foes.reduce((a,e)=>a+Math.max(0,e.hp),0)
 async function play(i){
   if(resolving||phase!=='battle'||!hand[i]||cd(hand[i]).curse||costOf(hand[i])>energy) return
   const {c,struck,was,aim}=cast(i)
+  saveFight()
   const move=c.mv||(c.k==='atk'?'slash':c.k==='power'?'oath':'shield')
   fx={uid:struck.uid,swing:0}
   // The floating number shows what this enemy took; the log line gives the total across enemies.
@@ -1062,6 +1126,7 @@ function cast(i){
     if(has('eye')&&!eyeSpent){eyeSpent=true;energy++;log+=' Eye Feather: +1 energy.'}
     for(const e of alive())if(e.o.cock&&!e.blinded&&intentOf(e)[0]==='Glare'&&intentOf(e)[1]){e.blinded=true;e.intent=['Glare',0,intentOf(e)[2]];log+=' The Cockatrice is blinded: its Glare drops to 0.'}
   }
+  log+=turnPages()
   return {c,dealt,struck,was,aim}
 }
 // Which enemy an animation starts from or flies toward, and the acting enemy's swing.
@@ -1070,9 +1135,13 @@ function attack(){return swingOf(retarget())}
 // Enemies act left to right. Burn ticks on each enemy just before it acts; a burned-out enemy skips its action.
 async function endTurn(){
   if(resolving||phase!=='battle')return
+  // Saved before anything changes: a reload during the enemy phase replays this End Turn from here.
+  saveFight(true)
   // The weather rule resolves once, as End Turn locks: before Lodestone, discards and the enemies. Block only, never below 0.
   const sky=weatherEnd(),skyNote=sky&&sky.delta?`${battlefields[field].rule}: ${sky.delta>0?'+':'−'}${Math.abs(sky.delta)} block. `:''
   if(sky&&sky.delta)block=Math.max(0,block+sky.delta)
+  // Signatures read Block and Energy here: after the weather, before discards.
+  for(const e of alive())if(e.sigOn)e.sigLocked=sigCheck(e).bonus
   const before=sumHP(),aimed=retarget(),aimedHP=Math.max(0,aimed.hp);absorbed=0;sleight=0;fallNote=''
   if(has('lodestone'))nextEnergy+=Math.min(2,energy)
   // A marked card still in hand is set aside before the discard, so it fires no Sly or discard effects.
@@ -1080,6 +1149,7 @@ async function endTurn(){
   hand=hand.filter(id=>id!=='laugh')
   dropAll()
   const sly=before-sumHP()
+  let pages=turnPages()
   if(sly>0){fx={uid:aimed.uid,swing:0};await resolveMove('knife',aimedHP-Math.max(0,aimed.hp))}
   if(!alive().length)return win()
   myTurn=false
@@ -1092,6 +1162,7 @@ async function endTurn(){
     const fire=e.burn?e.burn+(has(1)?2:0):0
     if(fire){fx={uid:e.uid,swing:0};await resolveMove('burn',fire)}
     damageFoe(e,fire)
+    pages+=turnPages()
     if(!P.everburn)e.burn=Math.max(0,e.burn-1)
     if(e.hp<=0){notes.push(many+'burned down.'+(e.o.calls&&foes.some(f=>f.fled)?e.o.calls.scatter:''));if(!alive().length)return win();continue}
     const [label,amount,move]=intentOf(e)
@@ -1112,11 +1183,12 @@ async function endTurn(){
       const k=e.o.calls
       if(e.called<k.total&&liveMinions()<k.live){const m=makeFoe(k.minion,false);sight(m.id);m.fresh=true;foes.splice(foes.indexOf(e),0,m);e.called++;extra=k.arrive}
     }
-    fx={uid:e.uid,swing}
+    fx={uid:e.uid,swing,sig:e.sigOn&&e.turned?e.id:null}
     await resolveMove(move,loss,e.armor,drain,0,true)
     e.hp+=drain
     if(e.o.saint&&label==='Poisoned Grace'){graceOpen=false;e.penalty=0}
     hurt(loss)
+    pages+=turnPages()
     if(amount)e.frost=Math.max(0,e.frost-1)
     if(hp<=0)return finish(false)
     notes.push(many+(fire?'burn dealt '+fire+'. ':'')+(!amount?label+'.'+(foes.length>1?'':' '+beasts[e.id][3]):loss?'you lost '+loss+' health.':'you blocked the attack.')+(drain?' '+e.name+' healed '+drain+'.':'')+extra)
@@ -1129,7 +1201,7 @@ async function endTurn(){
   if(redact.state==='held'){const id=redact.card;freshRedact();drop(id)}
   let deflect=''
   if(heroIndex===0&&soaked){const total=skill.carry+soaked,earned=Math.floor(total/artNums.per),was=skill.resolve;skill.carry=total%artNums.per;skill.resolve=Math.min(artNums.cap,skill.resolve+earned);if(skill.resolve>was)deflect=` Deflect: +${skill.resolve-was} Resolve.`}
-  log=skyNote+(sly>0?'Discards dealt '+sly+'. ':'')+notes.map(n=>n[0].toUpperCase()+n.slice(1)).join(' ')+fallNote+deflect+supper
+  log=skyNote+(sly>0?'Discards dealt '+sly+'. ':'')+notes.map(n=>n[0].toUpperCase()+n.slice(1)).join(' ')+fallNote+deflect+supper+pages
   retarget()
   begin()
 }
@@ -1164,7 +1236,7 @@ function foeUnit(e,i){
     const rising=raise==='pending'||raise==='due'
     return `<div class="unit foe skull" data-uid="${e.uid}" aria-label="Fallen Levy${rising?', may rise':''}"><div class="seal">${rising?icon('raise','May rise'):'Fallen'}</div><span class="crypt-art" style="background-position:50% 0%" aria-hidden="true"></span>Fallen Levy<span class="notes">${rising?'Returns at 9 HP if the Cantor completes Raise Dead':'&nbsp;'}</span></div>`
   }
-  const pic=artOf(e.id),many=alive().length>1,[label,n,move]=intentOf(e),guard=guardFor(e)
+  const pic=foeArt(e),many=alive().length>1,[label,n,move]=intentOf(e),guard=guardFor(e)
   const order=alive().indexOf(e)+1
   // Act III cues come from scriptorium-icons.webp: a medallion over a lone enemy, a small icon in the seal in a crowd.
   const cell=e.hp>0&&e.o.cues&&e.o.cues[label],crowd=foes.length>1
@@ -1181,7 +1253,8 @@ function foeUnit(e,i){
   if(e.o.stag&&e.hp>0&&label==='Moonfall')next=`Moonfall: ${e.hits[2][1]} + ${e.armor} armor`
   if(e.o.cock&&e.hp>0&&label==='Glare'&&n)next='Play a card that draws a card to blind it'
   if(e.o.knight&&e.hp>0){
-    if(label==='Raven Guard'){cue=tell('50%',`Raven Guard: bash ${swingOf(e)}, ${e.armor} armor`,'');next=`Next: Open Steel ${e.broken?e.steelLow[1]:e.hits[1][1]}${e.broken?' (guard broken)':' unless the guard breaks'}`}
+    // In the second form an intact guard adds the signature bonus to the next Open Steel.
+    if(label==='Raven Guard'){cue=tell('50%',`Raven Guard: bash ${swingOf(e)}, ${e.armor} armor`,'');next=`Next: Open Steel ${e.broken?e.steelLow[1]:e.hits[1][1]+(e.turned?secondForms.blackknight.bonus:0)}${e.broken?' (guard broken)':e.turned?` unless the guard breaks (then ${e.steelLow[1]})`:' unless the guard breaks'}`}
     else cue=tell('100%',`Open Steel: swing for ${swingOf(e)}`,'')
   }
   if(e.o.saint&&e.hp>0&&label==='Poisoned Grace')cue=tell('50%',`Poisoned Grace: ${swingOf(e)} damage`,'')+tell('100%',`Thornheart: +${e.penalty||0} from healing, max +10`,`Thornheart +${e.penalty||0} of 10 from healing`)
@@ -1189,9 +1262,12 @@ function foeUnit(e,i){
     if(!crowd)cue=`<span class="tell" role="img" aria-label="${caption}" title="${caption}">${scrip(cell,'tell-art scrip-tell')}</span>`
     if(label==='Redaction')said.push(redact.at>=0?'Play the marked card or lose it':shorn===turn?'Binder’s Shears cut this Redaction':'')}
   if(e.o.jester&&e.hp>0&&label==='Fool’s Wager')cue=tell('50%',`Fool’s Wager: ${swingOf(e)} damage${n>e.hits[1][1]?', Last Laugh cancels 9':', wager cancelled'}`,n>e.hits[1][1]?'Last Laugh cancels 9':'Wager cancelled')
-  const notes=[next,...said,e.armor&&e.armor+' armor',e.burn&&e.burn+' burn',e.frost&&e.frost+' frost',e.mark&&e.mark+' Mark',guard&&icon('protect','Protected'),e.raised&&foes.some(f=>f!==e&&f.hp>0)&&icon('protect','Pavise up')]
-  const body=`<div class="seal" aria-label="${label}${n?', '+swingOf(e)+' damage':''}">${seal}</div>${herald}${cue?`<span class="tells">${cue}</span>`:''}<img src="assets/${pic}.webp" alt="">${e.name} · ${Math.max(0,e.hp)}/${e.max}<meter min="0" max="${e.max}" value="${Math.max(0,e.hp)}"></meter><span class="notes">${notes.filter(Boolean).join(' · ')||'&nbsp;'}</span>`
-  const cls=`unit foe stage${stage} ${['wolf','dragon'].includes(pic)?'wide':''} ${e.o.elder?'elder':''} ${e.o.small?'small':''} ${e.hp<=0?'fallen':''}`
+  // The Second Telling: the rule before the page turns, the form after it, and the live counter on a signature intent.
+  const sf=e.second&&e.hp>0&&secondForms[e.id]
+  const form=sf&&(e.sigOn?`<b class="sig-note">${label} ${swingOf(e)} · ${sigCheck(e).text}${e.sigLocked!=null?' (locked)':''}</b>`:e.turned?`<span class="form-note">${sf.form}</span>`:`<span class="form-note" title="${sf.rule}">½ HP: ${sf.form}</span>`)
+  const notes=[form,next,...said,e.armor&&e.armor+' armor',e.burn&&e.burn+' burn',e.frost&&e.frost+' frost',e.mark&&e.mark+' Mark',guard&&icon('protect','Protected'),e.raised&&foes.some(f=>f!==e&&f.hp>0)&&icon('protect','Pavise up')]
+  const body=`<div class="seal" aria-label="${label}${n?', '+swingOf(e)+' damage':''}${e.sigOn&&e.hp>0?'. '+sigCheck(e).text:''}">${seal}</div>${herald}${cue?`<span class="tells">${cue}</span>`:''}<img src="assets/${pic}.webp" alt="" class="${e.justTurned?'turning':''}">${e.name} · ${Math.max(0,e.hp)}/${e.max}${sf&&!e.turned?`<span class="hp-track"><meter min="0" max="${e.max}" value="${Math.max(0,e.hp)}"></meter><span class="half-tick" aria-hidden="true"></span></span>`:`<meter min="0" max="${e.max}" value="${Math.max(0,e.hp)}"></meter>`}<span class="notes">${notes.filter(Boolean).join(' · ')||'&nbsp;'}</span>`
+  const cls=`unit foe stage${stage} ${['wolf','dragon','expansion/phase-dragon','expansion/phase-redwing'].includes(pic)?'wide':''} ${e.turned?'turned':''} ${e.o.elder?'elder':''} ${e.o.small?'small':''} ${e.hp<=0?'fallen':''}`
   if(foes.length<2)return `<div class="${cls}" data-uid="${e.uid}">${body}</div>`
   if(e.hp<=0)return `<div class="${cls}" data-uid="${e.uid}" aria-label="${e.name}, defeated">${body}</div>`
   const aimed=e===T
@@ -1204,6 +1280,8 @@ function aimAt(i){
   main.querySelector(`[data-action="target"][data-index="${i}"]`)?.focus()
 }
 function render(){
+  // On phones the hand is one swipeable row; a redraw keeps it where the player had scrolled.
+  const strip=main.querySelector('.combat-hand'),kept=strip?strip.scrollLeft:0
   const powers={fortress:'Fortress',vow:'Vow',shirt:'Hair Shirt',bloodvow:'Blood Vow',everburn:'Everburn',font:'Mana Font',permafrost:'Permafrost',cuts:'Thousand Cuts',cutpurse:'Cutpurse',hunter:'Hunter’s Eye'}
   const mat=material&&materials[material],matNote=mat&&`<span class="mat">${scrip(mat[1])}${mat[0]} ${material==='shears'?(matSpent?'spent':'ready'):turn===1?(material==='leaf'?'+12 block':'+6 burn'):'spent'}</span>`
   const mine=[matNote,valor&&valor+' Valor',(echo||mirror)&&'Echo ×'+(echo+(mirror?1:0)),nextEnergy&&'+'+nextEnergy+' energy next turn',...Object.keys(powers).filter(k=>P[k]).map(k=>powers[k])]
@@ -1217,7 +1295,10 @@ function render(){
   main.innerHTML=`${bar()}
   <section class="arena paper row ${team?'team':''} field field-${field}">${weatherLayer()}${unit(hero[0],heroArt(heroIndex,look),hp,maxHP,block+' block',mine)}<div class="foes">${foes.map(foeUnit).join('')}</div></section>
   <div class="art-row">${artControl()}${beltControl()}</div>${forecast}<div class="row turnrow"><strong>${energy}/${turnEnergy} energy</strong><span>Turn ${turn} · Draw ${pile.length} · Discard ${discard.length}</span><button class="action" data-action="end">End turn</button>${weatherNote()}</div>
-  <div id="log" aria-live="polite">${log}</div><div class="hand">${sealedCard()}${hand.map((id,i)=>card(id,i,'play',i===redact.at?`<span class="redact">${scrip('50% 50%')}Play this now or lose it for one turn.</span>`:'')).join('')||(redact.state?'':'End your turn to draw more cards.')}</div>`
+  <div id="log" aria-live="polite">${log}</div>${hand.length>3?`<p class="hand-hint">${hand.length} cards in hand · swipe for more</p>`:''}<div class="hand combat-hand">${sealedCard()}${hand.map((id,i)=>card(id,i,'play',i===redact.at?`<span class="redact">${scrip('50% 50%')}Play this now or lose it for one turn.</span>`:'')).join('')||(redact.state?'':'End your turn to draw more cards.')}</div>`
+  // The page-turn flourish plays on the first render after the change only.
+  for(const e of foes)e.justTurned=false
+  const again=main.querySelector('.combat-hand');if(again&&kept)again.scrollLeft=kept
 }
 // A card sealed by Redaction sits beside the hand, crossed out, until it returns.
 function sealedCard(){
@@ -1234,6 +1315,7 @@ const purse=n=>Math.round(n*(asc>=6?.75:1))
 function win(){
   graceOpen=false;hand=hand.filter(id=>id!=='laugh');freshRedact()
   battles++
+  if(stage===2)tally.bosses.push(foeId());else if(stage===1)tally.elites++;else tally.duels++
   // The Book of Deeds: an Act I boss clears Act I for this hero, the Author wins the run. Seals are awarded now.
   if(stage===2&&act===1)note('act1',heroIndex)
   if(stage===2&&act===acts.length)note('won',heroIndex)
@@ -1260,9 +1342,24 @@ function finish(won){
   if(phase==='finished')return
   phase='finished';earn();clearSave();freshRedact()
   if(won)unlock(heroIndex,asc+1)
-  main.innerHTML=`<small>❦ Gutenberg’s Fable ❦</small><h1>${won?'The manuscript is yours':'Your tale ends here'}</h1>${won?page('100% 100%')+'<p><i>The hare takes the quill. For once, the last line is yours.</i></p>':`<img style="height:30vh" src="assets/${artOf((foes.find(e=>e.hp>0)||foes[0]||{id:'dragon'}).id)}.webp" alt="">`}<p class="result-line"><img class="result-hero" src="assets/${heroArt(heroIndex,look)}.webp" alt="The ${hero[0]}">${hero[0]}${asc?' · Ascension '+asc:''} · Act ${acts[act-1].numeral} · ${battles} victor${battles===1?'y':'ies'} · ${owned.length} relic${owned.length===1?'':'s'}</p>${won&&asc<10?`<p>Ascension ${asc+1} is now open for the ${hero[0]}.</p>`:''}${honours(true,!won)}<button class="action" data-action="menu">Begin another tale</button>`
+  // Worked out first: the offline build only embeds an assets/\${...}.webp path whose expression has no braces.
+  const ender=foes.find(e=>e.hp>0)||foes[0],enderPic=ender?foeArt(ender):'dragon'
+  main.innerHTML=`<small>❦ Gutenberg’s Fable ❦</small><h1>${won?'The manuscript is yours':'Your tale ends here'}</h1>${won?page('100% 100%')+'<p><i>The hare takes the quill. For once, the last line is yours.</i></p>':`<img style="height:30vh" src="assets/${enderPic}.webp" alt="">`}<p class="result-line"><img class="result-hero" src="assets/${heroArt(heroIndex,look)}.webp" alt="The ${hero[0]}">${hero[0]}${asc?' · Ascension '+asc:''} · Act ${acts[act-1].numeral} · ${battles} victor${battles===1?'y':'ies'} · ${owned.length} relic${owned.length===1?'':'s'}</p>${won&&asc<10?`<p>Ascension ${asc+1} is now open for the ${hero[0]}.</p>`:''}${honours(true,!won)}${taleSummary()}<div class="choices tale-again"><button class="action" data-action="again">Try again as the ${hero[0]}</button><button data-action="menu">Choose another hero</button></div>`
 }
 
+// The closing page: the run in numbers, the bosses it beat, and the deck and relics it ended with.
+// Cards are grouped by what they read as (edition and note included) and ordered attacks, skills, powers, curses, then cost.
+function taleSummary(){
+  const kinds=['atk','skill','power','curse'],named=new Map()
+  for(const id of deck){const c=cd(id),k=c.n+(c.note?' · '+notes[c.note][0]+' note':'');if(!named.has(k))named.set(k,{c,n:0});named.get(k).n++}
+  const rows=[...named.entries()].sort(([a,x],[b,y])=>kinds.indexOf(x.c.k)-kinds.indexOf(y.c.k)||x.c.c-y.c.c||a.localeCompare(b))
+  const stat=(n,label)=>`<span><b>${n}</b> ${label}</span>`
+  return `<section class="tale-summary" aria-label="The tale in numbers"><h2>The tale in numbers</h2>`+
+   `<div class="tale-stats">${stat('Act '+acts[act-1].numeral,'reached')}${stat(tally.duels,'duels won')}${stat(tally.elites,'elites won')}${stat(tally.bosses.length,tally.bosses.length===1?'boss':'bosses')}${stat(gold,'gold')}${stat(Math.max(0,hp)+'/'+maxHP,'HP')}</div>`+
+   (tally.bosses.length?`<h3>Bosses defeated</h3><div class="tale-bosses">${tally.bosses.map(id=>`<figure><img src="assets/${artOf(id)}.webp" alt=""><figcaption>${beasts[id][0]}</figcaption></figure>`).join('')}</div>`:'')+
+   `<h3>Final deck · ${deck.length} card${deck.length===1?'':'s'}</h3><ul class="tale-deck">${rows.map(([name,{c,n}])=>`<li class="${c.k} ${c.plus?'plus':''} ${c.alternate?'alt':''}"><b>${n}×</b> ${name} <span class="tale-cost">· ${c.curse?'curse':c.c+' energy'}</span></li>`).join('')}</ul>`+
+   `<h3>Relics · ${owned.length}</h3><div class="tale-relics">${owned.map(i=>`<span class="tale-relic">${relicIcon(i)}${relics[i][0]}</span>`).join('')}</div></section>`
+}
 // Each relic: name, rules, owner (hero index, -1 shared), strategy, key. Relics 0-8 follow relics.webp.
 const relics=[
  ['Sun Guard',heroes[0][4],0],['Moonfire',heroes[1][4],1],['Sleight of Hand',heroes[2][4],2],
@@ -1348,10 +1445,13 @@ function landmark(type,id){
  return `<span class="landmark ${o.elder?'elder':''}" aria-hidden="true" style="background-position:${cell%3*50}% ${Math.floor(cell/3)*100}%"></span>`
 }
 let road,trail,owned,node,maxHP,battles,heroIndex,gold,act,asc,removeCost,seen,attacks,myTurn,thorned,mirror,picking
+// The run's tally for its closing page: duels and elites won, and each boss defeated (the Illuminator included), in order.
+let tally={duels:0,elites:0,bosses:[]}
 const has=id=>owned.includes(typeof id==='string'?R[id]:id)
 function heal(n){
   const before=hp;hp=Math.min(maxHP,hp+n)
   const got=hp-before,saint=graceOpen&&foes.find(f=>f.o.saint&&f.hp>0)
+  if(phase==='battle'&&myTurn&&got>0)healedTurn+=got
   if(saint&&got>0){const was=saint.penalty;saint.penalty=Math.min(10,saint.penalty+2*got);if(saint.penalty>was)fallNote+=' The serpent’s cup stirs: Poisoned Grace +'+saint.penalty+'.'}
   return got
 }
@@ -2029,17 +2129,46 @@ function archive(){
 // A fight in progress restarts from its first turn.
 const SAVE='gutenbergs-fable-run',ASC='gutenbergs-fable-ascension'
 const store={get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},drop:k=>{try{localStorage.removeItem(k)}catch(e){}}}
-function save(screen){
+function save(screen,extra={}){
  if(!hero)return
- store.set(SAVE,{v:1,screen,heroIndex,deck,hp,maxHP,gold,owned,act,battles,asc,removeCost,seen,stage,belt,look,sealsAtStart,sealsShown,
+ store.set(SAVE,{v:1,screen,heroIndex,deck,hp,maxHP,gold,owned,act,battles,asc,removeCost,seen,stage,belt,look,sealsAtStart,sealsShown,tally,...extra,
   road:road.map(row=>row.map(({next,...n})=>({...n,next:next.map(m=>m.c)}))),trail:trail.map(n=>[n.r,n.c])})
 }
 const saved=()=>!!store.get(SAVE)
 const clearSave=()=>store.drop(SAVE)
+// A fight in progress is saved right after each card, ability and potion resolves and at the start of each turn, so a
+// reload continues it exactly where it stood: same hand, draw pile, intents, statuses and resources. ending marks a turn
+// that End Turn had locked; on resume that enemy phase plays out again from the same state, so nothing can be redone.
+// at: the stop and fighter the state belongs to. A save from before this change has no combat and restarts the fight.
+function saveFight(ending=false){
+  if(phase!=='battle'||!alive().length)return
+  save('fight',{combat:{v:1,at:[node.r,node.c,foeId()],ending,t:foes.indexOf(T),foes:foes.map(({o,...e})=>({...e,justTurned:false})),inked:[...inked],stung:[...stung],
+    energy,block,turn,played,attacks,hand,pile,discard,valor,lost,P,echo,nextEnergy,turnEnergy,mirror,thorned,myTurn,skill,redact,sipped,
+    tuskSpent,eyeSpent,cardDraws,material,matSpent,shorn,raise,bellRung,uidNext,scaling,graceOpen,healedTurn,log}})
+}
+function resumeFight(c){
+  try{
+    if(!c||c.v!==1||!Array.isArray(c.foes)||!c.foes.length||c.at[0]!==node.r||c.at[1]!==node.c||c.at[2]!==foeId()||!c.foes.every(e=>beasts[e.id]))return false
+    if(![...c.hand,...c.pile,...c.discard].every(id=>cards[parseId(id).base]))return false
+    phase='battle'
+    ;({energy,block,turn,played,attacks,hand,pile,discard,valor,lost,P,echo,nextEnergy,turnEnergy,mirror,thorned,myTurn,skill,redact,sipped,
+      tuskSpent,eyeSpent,cardDraws,material,matSpent,shorn,raise,bellRung,uidNext,scaling,graceOpen,healedTurn,log}=c)
+    foes=c.foes.map(e=>({...e,o:beasts[e.id][4]||{}}))
+    T=foes[c.t]&&foes[c.t].hp>0?foes[c.t]:alive()[0]
+    inked=new Set(c.inked);stung=new Set(c.stung)
+    fallen=null;absorbed=0;sleight=0;cleaving=piercing=false;casting=false;drawsBefore=cardDraws;stingNote='';fallNote='';resolving=false
+    field=fieldFor();fieldRule=!(act===1&&node.r===0)
+    render()
+    if(c.ending)endTurn()
+    return true
+  }catch(e){console.warn('Saved fight could not be restored',e);return false}
+}
 function resume(){
  const s=store.get(SAVE)
  if(!s){title();return}
  ;({heroIndex,deck,hp,maxHP,gold,owned,act,battles,asc,removeCost,seen,stage}=s)
+ // Saves from before the tally start it empty.
+ const t=s.tally||{};tally={duels:+t.duels||0,elites:+t.elites||0,bosses:Array.isArray(t.bosses)?t.bosses.filter(id=>beasts[id]):[]}
  hero=heroes[heroIndex]
  // Saves from before the belt existed start with two empty slots.
  belt=Array.isArray(s.belt)&&s.belt.length===2?s.belt.map(k=>bottles[k]?k:null):[null,null]
@@ -2051,7 +2180,8 @@ function resume(){
  trail=s.trail.map(([r,c])=>road[r].find(n=>n.c===c))
  node=trail[trail.length-1]||null
  if(s.screen==='reward'&&node&&node.reward)return rewards()
- if(s.screen==='node'&&node&&!node.done)return enter()
+ if(s.screen==='fight'&&node&&!node.done&&resumeFight(s.combat))return
+ if((s.screen==='node'||s.screen==='fight')&&node&&!node.done)return enter()
  chart()
 }
 
@@ -2089,11 +2219,12 @@ const seals=[['swan','Swan Guard','0% 0%'],['grove','Grove Keeper','50% 0%'],['f
  ['scholar','Field Scholar','0% 100%'],['hunt','Master of the Hunt','50% 100%'],['crowns','Three Crowns','100% 100%']]
 const quarries=['hartboar','moonstag','cockatrice'],SCHOLAR=10
 let deeds=null,deedsKept=true
-const blankDeeds=()=>({v:1,seen:[],defeated:[],act1:[],won:[],seals:[],looks:{}})
+// forms: bosses whose second form the player has seen (added with the Second Telling; older profiles simply lack it).
+const blankDeeds=()=>({v:1,seen:[],defeated:[],act1:[],won:[],seals:[],looks:{},forms:[]})
 // Keeps only what this version understands; anything else in the stored profile is ignored, not deleted.
 function cleanDeeds(p){
  const d=blankDeeds(),ids=a=>Array.isArray(a)?[...new Set(a.filter(x=>typeof x==='string'&&beasts[x]))]:[],heroesOf=a=>Array.isArray(a)?[...new Set(a.filter(h=>Number.isInteger(h)&&h>=0&&h<heroes.length))]:[]
- d.seen=ids(p.seen);d.defeated=ids(p.defeated);d.act1=heroesOf(p.act1);d.won=heroesOf(p.won)
+ d.seen=ids(p.seen);d.defeated=ids(p.defeated);d.act1=heroesOf(p.act1);d.won=heroesOf(p.won);d.forms=ids(p.forms).filter(x=>secondForms[x])
  d.seals=Array.isArray(p.seals)?[...new Set(p.seals.filter(x=>seals.some(z=>z[0]===x)))]:[]
  for(const h of heroes.keys()){const k=p.looks&&p.looks[h];if(k==='base'||looks[h].some(l=>l[0]===k))d.looks[h]=k}
  for(const x of d.defeated)if(!d.seen.includes(x))d.seen.push(x)
@@ -2234,7 +2365,8 @@ const actions = new Map(Object.entries({
   close: () => modal.close(),
   abandon: () => { modal.close(); clearSave(); title() },
   relics: () => show('<h2>Relics</h2>'+owned.map(i=>relicTile(i)).join('')+'<h2>Potion belt</h2>'+beltView()+'<p>Use a potion during your turn from the belt beside your hero ability.</p>'),
-  heal: () => phase==='rest' && restHeal()
+  heal: () => phase==='rest' && restHeal(),
+  again: () => phase==='finished' && hero && start(heroIndex)
 }))
 document.addEventListener('click', event => {
   const button = event.target.closest('button[data-action]')
