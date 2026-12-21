@@ -16,7 +16,9 @@ Choose a gold-rimmed stop at the bottom and travel upward. In Acts I and II each
 - At a vault, choose a run-long relic. Open Relics during combat to review your bonuses.
 - Play cards using energy. Block expires each turn. Burn triggers before the enemy attacks and then decays by one. The Holy Grail leaves the deck for the rest of the fight after use.
 
-The Book of Deeds on the title screen keeps a cosmetic record across runs: nine seals, six hero outfits and a bestiary collection. The card book on the title and hero screens lists every card by hero and strategy with its strategy relics, the shared Bestiary cards, the keywords, all relics and the ascension levels.
+Six heroes are selectable from the start: the Knight, the Wizard and the Thief, and the Travelling Company: the Plague Doctor, the Bard and the Beastmaster.
+
+The Book of Deeds on the title screen keeps a cosmetic record across runs: nine seals, twelve hero outfits and a bestiary collection. The card book on the title and hero screens lists every card by hero and strategy with its strategy relics, the shared Bestiary cards, the keywords, all relics and the ascension levels.
 
 ## Fights with more than one enemy
 
@@ -94,7 +96,7 @@ Over 300 full runs per hero at ascension 0, the simulated player reaches Act III
 
 ## Hero strategies
 
-Every hero starts with Strikes and Guards and drafts their own cards, plus six shared Bestiary cards (Quarrel, Tusk Rush, Pike Guard, Shell Keep, Tithe and Red Dive) that any hero can take. Each hero has three strategies. Every strategy has its own mechanic, a payoff card that scales with it and two relics that push it further. Some cards link two strategies.
+Every hero starts with Strikes and Guards and drafts their own cards, plus six shared Bestiary cards (Quarrel, Tusk Rush, Pike Guard, Shell Keep, Tithe and Red Dive) that any hero can take. The Knight, the Wizard and the Thief have three strategies each; the Travelling Company has one each, built around their ability (see below). Every strategy has its own mechanic, a payoff card that scales with it and two relics that push it further. Some cards link two strategies.
 
 - Knight. **Bulwark**: Fortress keeps block between turns, Hold the Line doubles it, Shield Slam hits for it. **Valor**: War Banner, Crusader's Vow and Gauntlet Blow build Valor, which multi-hit cards like Flurry of Blows multiply. **Martyrdom**: Penance and Hair Shirt trade HP for energy and cards, Crimson Crusade grows with HP lost, and Blood Vow turns every HP loss into Valor.
 - Wizard. **Pyromancy**: Fire Sigil and Comet stack burn, Fan the Flames doubles it, Everburn stops it fading, Pyre hits for twice the burn. **Arcana**: Arcane Bolt, Mana Surge and Mana Font bank energy for Meteor, and Echo plays the next card twice. **Hoarfrost**: Frost Bolt, Blizzard and Permafrost blunt enemy attacks, Ice Wall turns frost into block, Shatter cashes it in.
@@ -106,12 +108,13 @@ Each hero has a combat ability with its own control in a row under the arena, ma
 
 - **Knight: Resolve.** In the enemy phase, after frost, every 4 damage your block absorbs earns 1 Resolve. Up to 3 leftover damage carries to the next enemy phase, shown as Deflect on the control. Resolve caps at 6 and lasts the whole fight. Winged Keep spends 2 Resolve for 4 block. Lion’s Answer spends 5 Resolve to deal 12 damage to one enemy.
 - **Wizard: Spellweaving.** A Wizard Fire, Arcane or Frost card primes its school. Another card of the same school keeps it primed, and a card of a different school weaves a spell. The Wizard holds one spell at a time, and it waits, across turns too, until it is cast. Casting clears the school, and a new pair starts next turn. Strikes, Guards and Bestiary cards neither prime nor interrupt. Sunfire (Fire + Arcane) applies 5 burn. Moonice (Arcane + Frost) gives 6 block and applies 3 frost. Twin Serpents (Fire + Frost) deals 8 damage, then applies 2 frost if the enemy survives. Each Wizard card in the hand shows the school it primes or the spell it would weave.
+- **Plague Doctor, Bard and Beastmaster.** The Black Bag, Call and Response and the Wild Bond; see The Travelling Company below.
 - **Thief: Combo.** Each card played from the hand adds 1 Combo, up to 5, including 0-cost cards and Thrown Knives. Combo expires at the end of the turn. Picklock (2 Combo) draws a card, Slip Away (3) gives 6 block and Falcon’s Fall (5) deals 10 Pierce damage. Each one spends the whole chain, and Combo stops building for the rest of that turn. Picklock is unavailable with a full hand or when the draw and discard piles are both empty. Sleight of Hand works as before and doesn’t interact with Combo.
 
 Shared rules:
 
 - Abilities aren’t cards. They don’t trigger or use up Echo, the Mirror of Echoes, Sleight of Hand, powers, attack counters, or draw and discard effects, and Bastion Bracer doesn’t add to their block. Picklock’s draw is an ordinary draw. Relics that react to applying burn or frost (Ember Censer, Rime Locket) still apply.
-- Last Laugh, Sly discards and copies from Echo or the Mirror of Echoes don’t build Combo or prime a school.
+- Last Laugh, Sly discards and copies from Echo or the Mirror of Echoes don’t build Combo, prime a school or earn a Beat. A card borrowed from the Ruined Library keeps its owner’s tag but never primes a school for anyone but the Wizard.
 - Ability attacks go through the normal hit once: Valor, Mark and the Fire Opal add to them, and armor and a raised pavise stop them as usual. Falcon’s Fall pierces both. Sunfire and Moonice affect the current target. Each choice shows its target, the damage after armor and the enemy’s new intent before you commit.
 - An ability that defeats the last enemy ends the fight with the usual single reward. The control locks while an ability resolves, so a resource can’t be spent twice. Every resource resets when a fight starts, including a fight restored from a save. Abilities never change the deck or the save.
 
@@ -120,6 +123,98 @@ Shared rules:
 The numbers in assets/expansion/hero-arts.md were a starting point. A simulated player ran full runs at ascension 0 with the abilities on and off. With the abilities off it won 37% of runs as the Knight, 28% as the Wizard and 42% as the Thief (300 runs each). With the brief’s numbers the Knight rose to 58%, the Wizard to 39% and the Thief to 51% (150 runs each). The Knight earned Resolve fast and fired Lion’s Answer most turns it could, while 3 burn or 4 block was worth less than a card for the Wizard.
 
 The shipped values: the Knight earns 1 Resolve per 4 absorbed (from 3), Winged Keep gives 4 block (from 5) and Lion’s Answer costs 5 Resolve (from 4). Sunfire applies 5 burn (from 3), Moonice gives 6 block and 3 frost (from 4 and 2), and Twin Serpents deals 8 and applies 2 frost (from 5 and 1). The Thief’s numbers are unchanged. With these the simulated player wins 53% as the Knight, 42% as the Wizard and 53% as the Thief (300 runs each), so each ability adds 11 to 16 points. The simulated player never saves a primed school or a Combo chain for a better turn, so a person should get more out of Spellweaving and Combo than it does. All of these numbers live in `artNums` in game.js.
+
+## The Travelling Company
+
+Three more heroes, selectable from the start. Only their outfits need wins. Each starts with four Strikes, three Guards, two copies of their first card and one of their second, plus a starting relic that is also their emblem. Starting relics are never offered anywhere. Each has one strategy, named for their ability, with two strategy relics in their vault, reward and merchant pools. Strike and Guard keep their two editions; the Company’s own cards have one gilded upgrade each. The starting cards stay draftable.
+
+| Hero | HP | Starting relic | Strategy relics | Starting cards |
+| --- | --- | --- | --- | --- |
+| Plague Doctor | 48 | Beak Brooch: begin each fight with 2 Doses | Silver Flask: Dose cap 7. Rose Spoon: the first Dose spend each fight heals 2 HP | 2 Bitter Drop, 1 Waxed Mask |
+| Bard | 48 | Pocket Lute: begin each fight with 2 Beats | Golden Lyre: the first Finale each fight gives 1 Beat back. Court Cap: the first Refrain each fight grants 1 energy | 2 Trumpet Call, 1 Harp Song |
+| Beastmaster | 50 | Amber Paw: the first command each fight grants 8 block | Blue Hood: the Falcon deals 2 more. Twin Fangs: the Wolf deals 1 more to each enemy | 2 Stooping Hawk, 1 Falconer’s Glove |
+
+### The Black Bag (Plague Doctor)
+
+Cards add Doses, which carry between turns up to 5 (7 with the Silver Flask). Anything over the cap is lost. Each fight starts at 0 before the Beak Brooch. Once per turn, spend 2 for a Poultice (10 block) or 4 for a Black Draught (24 damage to the target, through the normal hit, so armor and a raised pavise stop it as usual). The control is separate from the potion belt. Each Doctor card shows what it would add right now, for example "+1 Dose → 4/5", or "Doses full at 5: +0".
+
+| Card | Type | Cost | Rules (base / gilded) |
+| --- | --- | --- | --- |
+| Bitter Drop | Attack, common | 1 | Deal 7/10. Gain 1 Dose. |
+| Waxed Mask | Skill, common | 1 | Gain 7/10 block and 1 Dose. |
+| Raven’s Fee | Attack, rare | 2 | Deal 12/16, plus 4 per Dose held. Keep the Doses. |
+| Equal Measures | Skill, common | 1 | Gain 4/7 block. Below 3 Doses gain 2, otherwise draw 1. |
+| Rose Lancet | Attack, uncommon | 1 | Pierce for 9/12. If it defeats the target, gain 2 Doses. |
+| Travelling Chest | Skill, rare | 1 | Gain 3 Doses and draw 1/2. Once per fight. |
+| Grind Herbs | Skill, common | 0 | Gain 1/2 Doses. Once per fight. |
+| Double Distill | Skill, uncommon | 1 | Double your Doses up to the cap. Gain 5/8 block. |
+| Dawn Tonic | Skill, rare | 2 | Heal 4/6 HP and gain 10 block. Once per fight. |
+
+### Call and Response (Bard)
+
+The first attack or skill of a turn starts a phrase. Each switch between attack and skill earns 1 Beat; repeating a type earns nothing; other card types leave the phrase alone. Beats carry between turns up to 4, and the last type resets each turn, so Strike, Guard, Strike earns two. Every manual play counts once, zero-cost cards included. Echo copies, Sly and other automatic discards, potions, abilities and the Jester’s Last Laugh don’t count. A card reads the type before it (Trumpet Call, Harp Song) and the Beats held (Lion’s Anthem) as they were when it was played; the switch is applied once after it resolves, and Beats a card grants are on top. Once per turn, spend 2 for a Refrain (draw 1, gain 6 block) or 4 for a Finale (18 damage to each enemy; armor absorbs it as usual, and like any Cleave it reaches enemies behind a raised pavise). The control names the type that would earn the next Beat, and every card shows what it would earn.
+
+| Card | Type | Cost | Rules (base / gilded) |
+| --- | --- | --- | --- |
+| Trumpet Call | Attack, common | 1 | Deal 8/11. If it follows a skill, gain 3 block. |
+| Harp Song | Skill, common | 1 | Gain 7/10 block. If it follows an attack, draw 1. |
+| Wren’s Chorus | Skill, rare | 0 | Gain 2 Beats and draw 1/2. Once per fight. |
+| March | Attack, common | 1 | Deal 5/6 twice. |
+| Quickstep | Skill, uncommon | 0 | Gain 3/5 block and 1 Beat. Once per fight. |
+| Lion’s Anthem | Attack, rare | 2 | Deal 14/18, plus 4 per Beat held. |
+| Peace Offering | Skill, common | 1 | Gain 8/11 block. |
+| Toll the Bell | Attack, uncommon | 1 | Deal 6/8 to every enemy. |
+| Last Verse | Skill, rare | 2 | Gain 14/18 block and fill your Beats. Once per fight. |
+
+### The Wild Bond (Beastmaster)
+
+Once per turn, command the Falcon (8 Pierce damage to the target), the Bear (9 block) or the Wolf (5 damage to each enemy). The companion you send rests through your next turn; after a turn with no command, all three are ready. The control shows all three, which one rests, which one was sent this turn and the current target, and the choices preview the damage. The animals are effects, never extra combatants. The game tracks the command made this turn apart from the companion resting from last turn: Stooping Hawk, Falconer’s Glove, Grey Rush and Rear Guard read this turn’s command, True Flight reads the resting one. Stooping Hawk’s Pierce is settled before a raised pavise can redirect it.
+
+| Card | Type | Cost | Rules (base / gilded) |
+| --- | --- | --- | --- |
+| Stooping Hawk | Attack, common | 1 | Deal 8/11. Pierce if the Falcon acted this turn. |
+| Falconer’s Glove | Skill, common | 1 | Gain 6/9 block, plus 3 if a companion acted this turn. |
+| True Flight | Attack, rare | 2 | Pierce for 20/25. Draw 1 if the Falcon is resting. |
+| Grey Rush | Attack, common | 1 | Deal 8/11. Gain 4 block if the Wolf acted this turn. |
+| Rear Guard | Skill, uncommon | 1 | Gain 9/12 block. Draw 1 if the Bear acted this turn. |
+| Pack Hunt | Attack, rare | 2 | Deal 12/15 to every enemy. |
+| Recall | Skill, common | 0 | Ready the resting companion and draw 1/2. It never grants a second command. Once per fight. |
+| Hart’s Leap | Skill, uncommon | 1 | Gain 6/9 block and draw 1. |
+| Eagle Standard | Attack, rare | 2 | Deal 16/20. Gain 1 energy next turn. |
+
+### Shared rules for the Company
+
+The general ability rules above apply: abilities cost no energy, are never a card or attack play, never use up Echo, and a potion and an ability can both be used in the same turn. Doses, Beats, companions and every once-per-fight relic trigger reset when a fight starts or is restored from a save. An ability that ends the fight gives the usual single reward. Heals from Dawn Tonic and the Rose Spoon go through the normal heal, so the False Saint’s cup counts them. The Ruined Library keeps its three original books.
+
+The heroes were appended at indices 3 to 5 and their nine relics after every existing relic, so saves, ascension unlocks and the Book of Deeds keep their numbering. Each hero’s starting relic is an explicit ID (the first three keep relics 0 to 2), and pictures are looked up by stable keys, not display names.
+
+### Company balance
+
+The brief’s numbers were a starting point. A simulated player ran full runs with each of the six heroes under the same policy, taking the first card offered and valuing a banked Dose at 2.5 and a Beat at 2 (about what they buy). With the brief’s numbers the newcomers won 2% (Plague Doctor), 15% (Bard) and 25% (Beastmaster) of runs at ascension 0, against 83% to 98% for the first three. They had no powers and their starting relics pay out once a fight, where Sun Guard, Moonfire and Sleight of Hand pay every turn, so their fights ran 1.5 to 2 times as long.
+
+The shipped values:
+
+- HP 48, 48 and 50 (from 42, 40 and 46).
+- Beak Brooch 2 Doses, Pocket Lute 2 Beats and Amber Paw 8 block (from 1, 1 and 3).
+- Poultice 10 block and Black Draught 24 (from 6 and 13). Refrain gives 6 block and Finale deals 18 (from 3 and 8). Falcon 8, Bear 9 and Wolf 5 (from 4, 5 and 3). Costs are unchanged.
+- Rose Spoon heals 6 (from 2), Golden Lyre gives 2 Beats back and Court Cap grants 2 energy (from 1), Blue Hood adds 4 and Twin Fangs 2 (from 2 and 1). Each newcomer has two strategy relics where the first three have six, so these carry more of the late game.
+- Card numbers rose by 1 or 2 on Bitter Drop, Waxed Mask, Rose Lancet, Trumpet Call (and its block), Harp Song, March, Toll the Bell, Stooping Hawk, True Flight, Grey Rush (and its block), Pack Hunt and Eagle Standard. Raven’s Fee is 12 plus 4 per Dose (from 11 plus 3) and Lion’s Anthem 14 plus 4 per Beat (from 13 plus 2). The other eleven cards keep the brief’s numbers. Costs and rarities are unchanged.
+
+Full runs, 120 per hero:
+
+| Hero | Ascension 0 | Ascension 10 |
+| --- | --- | --- |
+| Knight | 77% | 15% |
+| Wizard | 86% | 20% |
+| Thief | 98% | 73% |
+| Plague Doctor | 93% | 5% |
+| Bard | 86% | 6% |
+| Beastmaster | 86% | 2% |
+
+- At ascension 0 the newcomers sit with the Knight and the Wizard. A pass that raised only HP, starting relics and abilities, without the card changes, left them at 62% to 78% (60 runs each).
+- At ascension 10 they clear Act I more often than the Knight and the Wizard and reach Act III as often (37% to 38%, against 28% and 36%), but rarely beat the Author there. In single fights they lose less HP than the Knight through Act II and take 8 to 9 turns against the Author where the first three take 5 to 7. Without powers or per-turn relics nothing in their kits grows during a long fight. A power or a per-turn effect for each would close that gap; that is a design change, not a number.
+- The Thief stands well above the others at ascension 10.
+- These runs use a corrected simulated player. The one used for earlier reports in this README could pick a card it couldn’t afford and stall until the run was scored as a loss, so those reports understated every hero’s win rate. The game itself was not affected.
 
 ## Rarity and illumination
 
@@ -268,7 +363,7 @@ Over 300 full runs per hero, a simulated player that ignores every alternative w
 
 ## The Book of Deeds
 
-The Book of Deeds is a cosmetic record kept in this browser, separate from the run save and the ascension unlocks. It never changes how a run plays. Open it from the title screen, or read-only from the map. It shows seals earned out of nine, outfits unlocked out of six, creatures seen and defeated, and the next milestone for each hero, with links to the wardrobe and the bestiary collection.
+The Book of Deeds is a cosmetic record kept in this browser, separate from the run save and the ascension unlocks. It never changes how a run plays. Open it from the title screen, or read-only from the map. It shows seals earned out of nine, outfits unlocked out of six for the first three heroes and out of six for the Travelling Company, creatures seen and defeated, and the next milestone for each of the six heroes, with links to the wardrobe and the bestiary collection.
 
 ### Outfits
 
@@ -279,6 +374,11 @@ Each hero has two outfits. Clearing Act I with a hero unlocks the first at once,
 | Knight | Swan Guard | Lion Regent |
 | Wizard | Grove Keeper | Sun Reader |
 | Thief | Fox of the Fens | Raven of Midnight |
+| Plague Doctor | White Rose | Gilded Beak |
+| Bard | Skylark | Court Musician |
+| Beastmaster | Winter Wolf | Stag King |
+
+The Travelling Company’s outfits have their own heading and count in the wardrobe and the Book, and they earn no seals.
 
 The wardrobe previews all three looks per hero, including the original, and shows the exact condition on locked ones. Unlocking never equips a look; wearing one is a choice made in the wardrobe, on the title screen, and it is remembered per hero. A run takes the look at its start, so Continue keeps it even if the wardrobe changes later. Older saves and unknown looks fall back to the original. Hero selection, combat and the run result all use the same picture. Only the picture changes: names, cards, traits, stats and animations stay the same.
 
@@ -290,7 +390,7 @@ The wardrobe previews all three looks per hero, including the original, and show
 | Lion Regent, Sun Reader, Raven of Midnight | Defeat the Author as that hero |
 | Field Scholar | See 10 different creatures in fights |
 | Master of the Hunt | Defeat the Hartboar, the Moon Stag and the Cockatrice, across any runs |
-| Three Crowns | Win a run with each hero |
+| Three Crowns | Win a run with the Knight, the Wizard and the Thief |
 
 Locked seals are muted and show their condition and progress, including which beasts or heroes remain. Seals are awarded when a fight ends, before any reward screen or save clear. When something new was earned, the act change and the run's result show it with one next goal; otherwise there is no panel. Nothing in combat is interrupted.
 
@@ -320,7 +420,7 @@ The card and relic illustrations use row-major CSS sprite sheets. The original c
 
 ## Card art
 
-Use one legible action per miniature. Keep the flat profile, sparse brown pen lines and muted pigment of the manuscript drawings. Reserve lettering, energy costs and effects for HTML. Check grips, limbs, figure silhouettes and sheet edges at phone size before committing a new card. Run `python build.py` from this directory to export the standalone game one directory up. It also embeds the expansion images the game uses: the Guard Post, Crypt, Court and boss fighters, combat.webp, crypt-court.webp, three-challengers.webp, hero-arts.webp (the ability tiles, one row per hero), manuscript.webp (the hero emblems in its top row), the Act III fighters with scriptorium-map.webp, scriptorium-scenes.webp and scriptorium-icons.webp, and the Printing House sheets press-cards.webp, press-notes.webp, press-scenes.webp and locations.webp, abbey-items.webp, abbey-scenes.webp and chronicle.webp for potions, curses and the two new stops, fair-scenes.webp, fair-prizes.webp and the six fair and hunt fighters, and honours.webp, chronicle-scenes.webp and the six hero outfits for the Book of Deeds.
+Use one legible action per miniature. Keep the flat profile, sparse brown pen lines and muted pigment of the manuscript drawings. Reserve lettering, energy costs and effects for HTML. Check grips, limbs, figure silhouettes and sheet edges at phone size before committing a new card. Run `python build.py` from this directory to export the standalone game one directory up. It also embeds the expansion images the game uses: the Guard Post, Crypt, Court and boss fighters, combat.webp, crypt-court.webp, three-challengers.webp, hero-arts.webp (the ability tiles, one row per hero), manuscript.webp (the hero emblems in its top row), the Act III fighters with scriptorium-map.webp, scriptorium-scenes.webp and scriptorium-icons.webp, and the Printing House sheets press-cards.webp, press-notes.webp, press-scenes.webp and locations.webp, abbey-items.webp, abbey-scenes.webp and chronicle.webp for potions, curses and the two new stops, fair-scenes.webp, fair-prizes.webp and the six fair and hunt fighters, and honours.webp, chronicle-scenes.webp and the six hero outfits for the Book of Deeds, and the Travelling Company: the three heroes and their six outfits, doctor-cards.webp, bard-cards.webp and beastmaster-cards.webp (3 × 3, read across each row) and company-relics.webp (the left column holds the starting relics, which are also the emblems).
 
 The 36 strategy cards use six sheets, assets/strategies1.webp to strategies6.webp, each 1536 × 1024 with a 3 × 2 grid read left to right, the same layout as marginalia.webp. The `plates` array in game.js lists which card sits in each cell. Replace a sheet with a new painting in the same layout to restyle its six cards without touching the code.
 

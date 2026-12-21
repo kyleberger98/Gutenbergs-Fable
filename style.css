@@ -430,3 +430,18 @@ dialog .vignette.deeds{width:clamp(100px,18vh,150px)}
 @media(max-width:720px){.look{width:31%;padding:4px;font-size:11px}.look img{width:100%;height:auto;aspect-ratio:1}.look .action{font-size:11px;padding:4px}.seals{grid-template-columns:1fr}}
 .shelf button{background:#fff6df;color:#5a2a14;border:1px solid #a67b43}
 .shelf button[aria-pressed="true"]{background:#8f261d;color:#fff4dc;box-shadow:0 0 0 2px #ffc143}
+/* The Travelling Company: relic sheet (relics and the hero emblems), card sheets and ability tiles. */
+.company-art{background:url(assets/expansion/company-relics.webp) no-repeat;background-size:300% 300%}
+.hero-emblem.company{background-image:url(assets/expansion/company-relics.webp)}
+.company-card{background:no-repeat 0 0/300% 300%}
+.company-card.doctor,.art-tile.doctor{background-image:url(assets/expansion/doctor-cards.webp)}
+.company-card.bard,.art-tile.bard{background-image:url(assets/expansion/bard-cards.webp)}
+.company-card.beastmaster,.art-tile.beastmaster{background-image:url(assets/expansion/beastmaster-cards.webp)}
+.card .cue{color:#5a3d16}
+.bond-tiles{display:flex;gap:3px;flex:none}
+.art-tile.bond{width:28px;border-radius:50%;border:2px solid #2f6b3a;background-color:#f7e6be}
+.art-tile.bond.sent{border-color:#a67b43;box-shadow:0 0 0 2px #ffc143}
+.art-tile.bond.resting{filter:grayscale(1);opacity:.45;border-color:#8a7a66;border-style:dashed}
+.art-tile.bond.waiting{opacity:.75;border-color:#a67b43}
+.company-head{margin-top:18px;font-size:clamp(20px,5.2vw,28px)}
+@media(max-width:720px){.art-tile.bond{width:22px}.bond-tiles{gap:2px}}
