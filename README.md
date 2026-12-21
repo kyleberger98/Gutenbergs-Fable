@@ -216,6 +216,35 @@ Full runs, 120 per hero:
 - The Thief stands well above the others at ascension 10.
 - These runs use a corrected simulated player. The one used for earlier reports in this README could pick a card it couldn’t afford and stall until the run was scored as a loss, so those reports understated every hero’s win rate. The game itself was not affected.
 
+## Weather on the Road
+
+Every fight is drawn on its road’s battlefield, under its own weather, and every fight after Act I’s first day carries one weather rule for turn 3.
+
+| Encounter | Battlefield | Weather | Turn 3 |
+| --- | --- | --- | --- |
+| Act I | The King’s Road | Drifting leaves | **Briars.** Play an Attack, or lose up to 2 Block when you end the turn. |
+| Tournament | The Lists | Streamers | **Broken Lance.** Play two Attacks to gain 4 Block when you end the turn. |
+| Act II | The Crown Road | Rising embers | **Hot Coals.** End the turn with 1 or more Energy, or lose up to 4 Block. |
+| Wild Hunt | Moon Wood | Flurries | **Whiteout.** Play at most two cards to gain 5 Block when you end the turn. |
+| Act III | The Last Scriptorium | Falling ink | **Ink Spill.** The fourth card you play costs 1 more Energy. |
+| The Author | The Star Vault | Floating feathers | **Eclipse.** Play exactly three cards to gain 6 Block when you end the turn. |
+
+- **Which battlefield:** chosen once when a fight starts, from the stop actually fought: the Author first, then a Tournament or Hunt the player took (the same test that picks the foe), then the act. A declined alternative never changes the scene, and the Mad Illuminator fights in the Scriptorium. Nothing is random and nothing new is saved: a fight restored from a save gets the same scene.
+- **The forecast:** from turn 1 a line under the turn number shows the rule’s emblem, the turn, the action and the exact consequence. On turn 3 it turns live, for example "Whiteout · 2 cards played · End now for +5 Block", with the projected Block in its own chip. It retires after turn 3, and it never covers the foes’ intents or a Redaction mark. Act I’s first day shows the scene with no forecast.
+- **Counting:** the existing played and attacks counters. A committed card counts once, tokens and Last Laugh included. Echo and Mirror copies, discards and Sly, potions and hero abilities don’t count.
+- **When it happens:** Block changes once, as End Turn locks, before Lodestone, discards and the enemies act. It never goes below 0, no rule costs HP, and no rule gives Bastion Bracer’s bonus. Fortress and Iron Rampart keep weather Block like any other. A fight that ends before then skips the rule. A new Tournament bout starts again at turn 1.
+- **Ink Spill** is the only rule that acts during play. The surcharge comes from the number of cards already played, and the same price is used on the card’s cost tab (dark, with the reason for screen readers), for affordability, for payment and in the simulated player. A 0-cost fourth card costs 1, so with no Energy left it can’t be played. The card itself never changes, and Redaction keeps its timing.
+- **Art and motion:** the battlefield replaces the old keep drawing inside the arena only, with a light parchment wash behind the fighters; the keep stays as the fallback. Six staggered sprites from road-motes.webp drift in the outer bands behind the fighters, never taking a click: leaves sway down, ribbons trail across the top, embers rise and fade, snow drifts diagonally, ink drops straight down and feathers rock slowly. Every redraw takes its phase from one clock, so playing a card never restarts the weather. The clock stops while the tab is hidden. With reduced motion the sprites stand still. The weather never touches the game state.
+
+### Weather balance
+
+The rules keep the brief’s numbers. The simulated player ignores the forecast but pays Ink Spill’s price.
+
+- Full runs, 100 per hero at ascension 0, with the rules on and off: Knight 80% and 70%, Wizard 86% and 80%, Thief 99% and 97%, Plague Doctor 93% and 91%, Bard 83% and 76%, Beastmaster 80% and 86%. The differences are within the noise of 100 runs, and lean slightly easier.
+- At ascension 10 with the rules on: 18%, 19%, 65%, 5%, 3% and 1%, the same as before the weather (15%, 20%, 73%, 5%, 6% and 2%) within the noise.
+- Single fights, 30 per hero in each scene: Briars almost never costs anything, because there is nearly always an Attack to play on turn 3. Broken Lance, Whiteout and Eclipse give 1 to 3.5 Block per fight on average. Ink Spill’s surcharge changes little. Hot Coals is the only rule that bites: a player who spends every Energy loses about 4 Block in each Act II fight and 2 to 7 more HP.
+- A person who reads the forecast should do better than the simulated player on every rule but Briars, which it already meets.
+
 ## Rarity and illumination
 
 Cards are Common, Uncommon or Rare. Duels lean toward commons, elites toward uncommons, and bosses offer only rares. Every card has an illuminated version, shown with a + and a green name, that improves its numbers or lowers its cost. Abbeys, the Old Illuminator and the Wayside Shrine illuminate cards.
@@ -420,7 +449,7 @@ The card and relic illustrations use row-major CSS sprite sheets. The original c
 
 ## Card art
 
-Use one legible action per miniature. Keep the flat profile, sparse brown pen lines and muted pigment of the manuscript drawings. Reserve lettering, energy costs and effects for HTML. Check grips, limbs, figure silhouettes and sheet edges at phone size before committing a new card. Run `python build.py` from this directory to export the standalone game one directory up. It also embeds the expansion images the game uses: the Guard Post, Crypt, Court and boss fighters, combat.webp, crypt-court.webp, three-challengers.webp, hero-arts.webp (the ability tiles, one row per hero), manuscript.webp (the hero emblems in its top row), the Act III fighters with scriptorium-map.webp, scriptorium-scenes.webp and scriptorium-icons.webp, and the Printing House sheets press-cards.webp, press-notes.webp, press-scenes.webp and locations.webp, abbey-items.webp, abbey-scenes.webp and chronicle.webp for potions, curses and the two new stops, fair-scenes.webp, fair-prizes.webp and the six fair and hunt fighters, and honours.webp, chronicle-scenes.webp and the six hero outfits for the Book of Deeds, and the Travelling Company: the three heroes and their six outfits, doctor-cards.webp, bard-cards.webp and beastmaster-cards.webp (3 × 3, read across each row) and company-relics.webp (the left column holds the starting relics, which are also the emblems).
+Use one legible action per miniature. Keep the flat profile, sparse brown pen lines and muted pigment of the manuscript drawings. Reserve lettering, energy costs and effects for HTML. Check grips, limbs, figure silhouettes and sheet edges at phone size before committing a new card. Run `python build.py` from this directory to export the standalone game one directory up. It also embeds the expansion images the game uses: the Guard Post, Crypt, Court and boss fighters, combat.webp, crypt-court.webp, three-challengers.webp, hero-arts.webp (the ability tiles, one row per hero), manuscript.webp (the hero emblems in its top row), the Act III fighters with scriptorium-map.webp, scriptorium-scenes.webp and scriptorium-icons.webp, and the Printing House sheets press-cards.webp, press-notes.webp, press-scenes.webp and locations.webp, abbey-items.webp, abbey-scenes.webp and chronicle.webp for potions, curses and the two new stops, fair-scenes.webp, fair-prizes.webp and the six fair and hunt fighters, and honours.webp, chronicle-scenes.webp and the six hero outfits for the Book of Deeds, and the Travelling Company: the three heroes and their six outfits, doctor-cards.webp, bard-cards.webp and beastmaster-cards.webp (3 × 3, read across each row) and company-relics.webp (the left column holds the starting relics, which are also the emblems), and the six battlefields arena-orchard, arena-lists, arena-crown, arena-hunt, arena-scriptorium and arena-author with road-signs.webp (the forecast emblems) and road-motes.webp (the weather sprites), both 3 × 2 in the order of the weather table.
 
 The 36 strategy cards use six sheets, assets/strategies1.webp to strategies6.webp, each 1536 × 1024 with a 3 × 2 grid read left to right, the same layout as marginalia.webp. The `plates` array in game.js lists which card sits in each cell. Replace a sheet with a new painting in the same layout to restyle its six cards without touching the code.
 
