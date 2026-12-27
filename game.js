@@ -142,7 +142,7 @@ const spells={sunfire:['Sunfire','0%','Fire + Arcane'],moonice:['Moonice','50%',
 let skill={}
 // Doses and Beats carry between turns; last is the Bard's last card type this turn. cmd is the companion sent this turn,
 // rest the one resting from last turn. spoon, lyre, cap and paw are once-per-fight relic triggers.
-function freshArts(){skill={resolve:0,carry:0,primed:null,spell:null,cast:false,combo:0,spent:false,used:false,
+function freshArts(){skill={ink:0,resolve:0,carry:0,primed:null,spell:null,cast:false,combo:0,spent:false,used:false,
   doses:0,spoon:false,beats:0,last:null,lyre:false,cap:false,cmd:null,rest:null,paw:false}}
 const doseCap=()=>has('flask')?artNums.flaskCap:artNums.doseCap
 // Surplus over the cap is lost. Each returns what was actually gained.
@@ -717,6 +717,69 @@ document.querySelector('#home').onclick=()=>{
   if(!['title','menu','finished'].includes(phase)) show('<p>Abandon this run?</p><button data-action="abandon">Return to title</button> ')
   else title()
 }
+// Double Ink. A lead keeps their normal deck. The second hand writes temporary
+// cards, using existing plates and the same combat pipeline as drafted cards.
+let partner=-1
+const signatures=[
+ ['bastion','Gatehouse','Gain 8 block.',()=>gain(8)],
+ ['pennant','Raise the Standard','Gain 1 Valor.',()=>valor++],
+ ['cinderline','Live Coals','Apply 6 burn.',()=>addBurn(6)],
+ ['rime','Cold Glass','Apply 5 frost.',()=>addFrost(5)],
+ ['pinpoint','Pinpoint','Apply 2 Mark.',()=>addMark(2)],
+ ['escape','Back Alley','Gain 4 block. Draw 1 card.',()=>{gain(4);drawN(1)}],
+ ['leech','Leechcraft','Deal 4 damage. Heal 1 HP.',()=>{hit(4);heal(1)}],
+ ['quicktonic','Quick Tonic','Gain 4 block and 1 energy next turn.',()=>{gain(4);nextEnergy++}],
+ ['chorus','Chorus','Deal 3 damage twice.',()=>hit(3,2)],
+ ['encoreline','Second Verse','Draw 2 cards.',()=>drawN(2)],
+ ['talons','Talon Sweep','Deal 4 damage to every enemy.',()=>hit(4),{cleave:1}],
+ ['den','Bear’s Den','Gain 5 block. Gain 4 more if you have no block.',()=>gain(block?5:9)]
+]
+for(const [i,[id,name,desc,fx,flags]] of signatures.entries()){
+ const h=Math.floor(i/2),plate=heroes[h][5+i%2]
+ cards[id]=K(name,0,(i===0||i%2===1)?'skill':'atk',h,'signature','b',desc,fx,{tok:1,plate,mv:cards[plate].mv,...flags})
+}
+const pairIds=h=>signatures.slice(h*2,h*2+2).map(s=>s[0])
+const inkRules='Play four non-token cards in a fight to fill the inkwell. Spend it to add one of two signatures to your hand. Ink lasts between turns. Signatures vanish when played or discarded.'
+function pairMenu(lead=-1){
+ phase='menu'
+ const choosing=lead>=0
+ main.innerHTML=`<small>Double Ink · ${choosing?'II':'I'} of II</small><h1>${choosing?'Who writes beside the '+heroes[lead][0]+'?':'Choose your lead'}</h1>
+ <p>${choosing?inkRules:'One player, two heroes. Your lead brings the deck, relic and ability. Your partner writes extra cards. Enemies have 15% more HP. This mode has its own save and plays at base difficulty.'}</p>
+ ${store.get(DUO)?'<p>Choosing a partner replaces your saved Double Ink tale.</p>':''}
+ <div class="choices"><button data-action="${choosing?'duo':'title'}">${choosing?'Change lead':'Back to title'}</button></div>
+ <div class="grid">`+heroes.map(([name,max,color,trait,desc],i)=>i===lead?'':`
+ <button class="hero paper" style="--color:${color}" data-action="${choosing?'pair':'lead'}" data-index="${choosing?lead*heroes.length+i:i}">
+ <span class="portrait"><img src="assets/${heroArt(i,chosenLook(i))}.webp" alt=""></span><h2>${name}</h2>
+ ${choosing?pairIds(i).map(id=>`<span style="display:block;margin-top:8px"><b>${cards[id].n}</b><br>${cards[id].t}</span>`).join(''):`<small>${max} HP · ${trait}</small><span>${desc}</span><em class="ways">${heroArts[i].hint}</em>`}
+ </button>`).join('')+'</div>'
+ window.scrollTo(0,0)
+}
+function inkControl(){
+ if(partner<0)return ''
+ const ready=skill.ink===4
+ return `<button class="${ready?'action':''}" style="padding:4px 9px;margin-left:5px;white-space:nowrap" data-action="ink" aria-label="${heroes[partner][0]} signatures, ${skill.ink} of 4 ink">Ink<br>${ready?'Write':skill.ink+'/4'}</button>`
+}
+function openInk(){
+ if(phase!=='battle'||partner<0||resolving)return
+ const why=skill.ink<4?'Ink '+skill.ink+'/4':hand.length>=10?'Make space in your hand.':'Choose a signature'
+ show(`<small>Double Ink · ${heroes[partner][0]}</small><h2>${why}</h2><p>${inkRules} Weather can raise the cost to play them.</p><div class="hand">`+
+ pairIds(partner).map((id,i)=>card(id,i,canWrite()?'write':'read')).join('')+'</div>')
+}
+function canWrite(){return phase==='battle'&&partner>=0&&!resolving&&myTurn&&skill.ink===4&&hand.length<10}
+function writeSignature(i){
+ if(!canWrite())return
+ const id=pairIds(partner)[i]
+ if(!id)return
+ skill.ink=0
+ hand.unshift(id)
+ if(redact.at>=0)redact.at++
+ log=heroes[partner][0]+' added '+cards[id].n+' to your hand.'
+ modal.close()
+ main.querySelector('.combat-hand').scrollLeft=0
+ saveFight()
+ render()
+}
+
 function menu(){
   phase='menu'
   main.innerHTML='<small>The Dragon Chronicle</small><h1>Choose your champion</h1><p>Follow the King’s Road and reclaim the royal manuscript.'+(saved()?' Starting a new tale replaces the one in progress.':'')+'</p><div class="grid">'+heroes.map(([name,max,color,trait,desc],i)=>{
@@ -724,8 +787,9 @@ function menu(){
     return `<div class="pick"><button class="hero paper" style="--color:${color}" data-action="start" data-index="${i}"><span class="portrait"><img src="assets/${heroArt(i,chosenLook(i))}.webp" alt=""></span><h2>${name}</h2><small>${trait} · ${max} HP</small><span>${desc}</span><em class="ways">${heroes[i][7].map(s=>s[1]).join(' · ')}</em><span class="hero-art">${emblem(i)}<span><b>${heroArts[i].name}</b><br>${heroArts[i].hint}</span></span></button>`+
     (top?`<div class="ascend"><button data-action="ascdown" data-index="${i}" ${lvl?'':'disabled'} aria-label="Lower ascension">◀</button><span>Ascension ${lvl}</span><button data-action="ascup" data-index="${i}" ${lvl<top?'':'disabled'} aria-label="Raise ascension">▶</button></div><p class="asctext">${lvl?ascensions[lvl-1]+(lvl>1?' Plus every lower level.':''):'No ascension. Win at the highest level you have unlocked to climb.'}</p>`:'')+'</div>'}).join('')+'</div><button class="action" data-action="archive">Browse cards &amp; relics</button>'
 }
-function start(i){
-  heroIndex=i;hero=heroes[i];asc=Math.min(chosenAsc(i),unlocked(i))
+function start(i,second=-1){
+  partner=second
+  heroIndex=i;hero=heroes[i];asc=partner>=0?0:Math.min(chosenAsc(i),unlocked(i))
   maxHP=hero[1]-(asc>=5?5:0);hp=maxHP;stage=battles=0;owned=[starterOf(i)];gold=99;tally={duels:0,elites:0,bosses:[]};act=1;removeCost=75;seen=[];belt=[null,null]
  look=chosenLook(i);sealsAtStart=profile().seals.slice();sealsShown=[]
   road=generate();trail=[];node=null
@@ -837,7 +901,7 @@ function fight(){
   const who=foeId(),members=groups[who]?groups[who].members:[who]
   // Bosses and set pieces keep their numbers. Act III's Crown Road fights start where the Crown Road ended.
   const set=stage===2||(beasts[members[0]][4]||{}).set
-  scaling={scale:set?0:node.r+(acts[act-1].lift||0),bump:[asc>=2?1:0,asc>=7?2:0,asc>=10?3:0][stage],tough:[1,asc>=1?1.15:1,asc>=3?1.15:1][stage],many:members.length>1}
+  scaling={scale:set?0:node.r+(acts[act-1].lift||0),bump:[asc>=2?1:0,asc>=7?2:0,asc>=10?3:0][stage],tough:(partner>=0?1.15:1)*[1,asc>=1?1.15:1,asc>=3?1.15:1][stage],many:members.length>1}
   uidNext=0;raise='none';bellRung=false;fallNote='';graceOpen=false;freshArts();freshRedact();inked=new Set();stung=new Set();stingNote='';sipped=false;tuskSpent=false;eyeSpent=false;cardDraws=0;casting=false
   foes=members.map(id=>makeFoe(id,true))
   for(const e of foes)sight(e.id)
@@ -1129,6 +1193,7 @@ function cast(i){
     if(has('eye')&&!eyeSpent){eyeSpent=true;energy++;log+=' Eye Feather: +1 energy.'}
     for(const e of alive())if(e.o.cock&&!e.blinded&&intentOf(e)[0]==='Glare'&&intentOf(e)[1]){e.blinded=true;e.intent=['Glare',0,intentOf(e)[2]];log+=' The Cockatrice is blinded: its Glare drops to 0.'}
   }
+  if(partner>=0&&!c.tok&&skill.ink<4&&++skill.ink===4)log+=' Ink full. Choose a signature.'
   log+=turnPages()
   return {c,dealt,struck,was,aim}
 }
@@ -1209,7 +1274,7 @@ async function endTurn(){
   begin()
 }
 function card(id,i,action='play',note=''){
-  const c=cd(id),way=c.s==='bestiary'?'Bestiary':c.s==='wager'?'The Jester’s wager':c.h>=0&&heroes[c.h][7].find(s=>s[0]===c.s)[1]
+  const c=cd(id),way=c.plate?heroes[c.h][0]+' · Signature':c.s==='bestiary'?'Bestiary':c.s==='wager'?'The Jester’s wager':c.h>=0&&heroes[c.h][7].find(s=>s[0]===c.s)[1]
   const tag=[way,c.r!=='b'&&`<span class="rar-${c.r}">${rarities[c.r]}</span>`,c.alternate&&'Alternate edition',c.curse&&'Curse'].filter(Boolean).join(' · ')
   const live=action==='play'&&phase==='battle'
   const kw=c.cleave?icon('cleave','Cleave'):c.pierce||(live&&c.pierceIf&&c.pierceIf())?icon('pierce','Pierce'):''
@@ -1220,7 +1285,7 @@ function card(id,i,action='play',note=''){
   const cue=live&&!c.curse&&[heroIndex===4&&!c.laugh?phraseCue(c):'',c.cue&&c.h===heroIndex?c.cue():''].filter(Boolean).join(' · ')
   const said=cue?`<span class="weave cue">${cue}</span>`:''
   // Ink Spill shows the price this card would cost now.
-  const price=live?costOf(id):c.c
+  const price=live||(c.plate&&phase==='battle')?costOf(id):c.c
   const face=`${c.curse?'':`<span class="cost ${price>c.c?'spill':''}" aria-label="${price} energy${price>c.c?`, ${price-c.c} more from ${battlefields[field].rule}`:''}">${price}</span>`}${miniature(id)}<b>${c.n}</b><span class="effects">${tag?`<i class="way">${tag}</i>`:''}${kw}${c.t}</span>${noteLine(id)}${curseLine(id)}${weave}${said}${note}`
   const cls=`paper card ${c.k} ${c.plus?'plus':''} ${c.alternate?'alt':''} ${c.curse?'curse':''} r-${c.r}`
   if(action==='read')return `<div class="${cls}">${face}</div>`
@@ -1306,7 +1371,7 @@ function render(){
   const forecast=team?`<div class="forecast">Enemies will deal ${incoming}${block&&incoming?` · your block stops ${Math.min(block,incoming)}`:''} · you take ${through}${doomed.length?` · burn will finish ${doomed.join(' and ')}`:''}</div>`:''
   main.innerHTML=`${bar()}
   <section class="arena paper row ${team?'team':''} field field-${field}">${weatherLayer()}${unit(hero[0],heroArt(heroIndex,look),hp,maxHP,block+' block',mine)}<div class="foes">${foes.map(foeUnit).join('')}</div></section>
-  <div class="art-row">${artControl()}${beltControl()}</div>${forecast}<div class="row turnrow"><strong>${energy}/${turnEnergy} energy</strong><span>Turn ${turn} · Draw ${pile.length} · Discard ${discard.length}</span><button class="action" data-action="end">End turn</button>${weatherNote()}</div>
+  <div class="art-row">${artControl()}${beltControl()}${inkControl()}</div>${forecast}<div class="row turnrow"><strong>${energy}/${turnEnergy} energy</strong><span>Turn ${turn} · Draw ${pile.length} · Discard ${discard.length}</span><button class="action" data-action="end">End turn</button>${weatherNote()}</div>
   <div id="log" aria-live="polite">${log}</div>${hand.length>3?`<p class="hand-hint">${hand.length} cards in hand · swipe for more</p>`:''}<div class="hand combat-hand">${sealedCard()}${hand.map((id,i)=>card(id,i,'play',i===redact.at?`<span class="redact">${scrip('50% 50%')}Play this now or lose it for one turn.</span>`:'')).join('')||(redact.state?'':'End your turn to draw more cards.')}</div>`
   // The page-turn flourish plays on the first render after the change only.
   for(const e of foes)e.justTurned=false
@@ -1354,10 +1419,10 @@ function rewards(){
 function finish(won){
   if(phase==='finished')return
   phase='finished';earn();clearSave();freshRedact()
-  if(won)unlock(heroIndex,asc+1)
+  if(won&&partner<0)unlock(heroIndex,asc+1)
   // Worked out first: the offline build only embeds an assets/\${...}.webp path whose expression has no braces.
   const ender=foes.find(e=>e.hp>0)||foes[0],enderPic=ender?foeArt(ender):'dragon'
-  main.innerHTML=`<small>❦ Gutenberg’s Fable ❦</small><h1>${won?'The manuscript is yours':'Your tale ends here'}</h1>${won?page('100% 100%')+'<p><i>The hare takes the quill. For once, the last line is yours.</i></p>':`<img style="height:30vh" src="assets/${enderPic}.webp" alt="">`}<p class="result-line"><img class="result-hero" src="assets/${heroArt(heroIndex,look)}.webp" alt="The ${hero[0]}">${hero[0]}${asc?' · Ascension '+asc:''} · Act ${acts[act-1].numeral} · ${battles} victor${battles===1?'y':'ies'} · ${owned.length} relic${owned.length===1?'':'s'}</p>${won&&asc<10?`<p>Ascension ${asc+1} is now open for the ${hero[0]}.</p>`:''}${honours(true,!won)}${taleSummary()}<div class="choices tale-again"><button class="action" data-action="again">Try again as the ${hero[0]}</button><button data-action="menu">Choose another hero</button></div>`
+  main.innerHTML=`<small>❦ Gutenberg’s Fable ❦</small><h1>${won?'The manuscript is yours':'Your tale ends here'}</h1>${won?page('100% 100%')+'<p><i>The hare takes the quill. For once, the last line is yours.</i></p>':`<img style="height:30vh" src="assets/${enderPic}.webp" alt="">`}<p class="result-line"><img class="result-hero" src="assets/${heroArt(heroIndex,look)}.webp" alt="The ${hero[0]}">${hero[0]}${partner>=0?' & '+heroes[partner][0]:''}${asc?' · Ascension '+asc:''} · Act ${acts[act-1].numeral} · ${battles} victor${battles===1?'y':'ies'} · ${owned.length} relic${owned.length===1?'':'s'}</p>${won&&partner<0&&asc<10?`<p>Ascension ${asc+1} is now open for the ${hero[0]}.</p>`:''}${honours(true,!won)}${taleSummary()}<div class="choices tale-again"><button class="action" data-action="again">Try again as the ${hero[0]}</button><button data-action="menu">Choose another hero</button></div>`
 }
 
 // The closing page: the run in numbers, the bosses it beat, and the deck and relics it ended with.
@@ -1490,6 +1555,7 @@ const cell=n=>`background-position:${n%3*50}% ${Math.floor(n/3)*100}%`
 // Any card without a miniature falls back to an illuminated initial in its hero's colour.
 function miniature(id){
   const ed=cd(id)
+  if(ed.plate)return miniature(ed.plate)
   if(ed.curse)return `<span aria-hidden="true" class="art drawing"><span class="abbey-art" style="background-position:${ed.art}"></span></span>`
   if(ed.alternate)return `<span aria-hidden="true" class="art drawing"><span class="press-art" style="background-position:${ed.art}"></span></span>`
   id=baseId(id)
@@ -1592,7 +1658,7 @@ function chart(){
   const badge=k?fairBadge(k,k==='hunt'?'live':''):track?fairBadge('hunt','track'):''
   const also=k?' or '+altName(n):track?', the beast’s track on day '+(n.r+1):''
   return `<button class="pin ${n.type} ${open.includes(n)?'open':trail.includes(n)?'done':''}" style="left:${n.x}%;top:${n.y}%" ${open.includes(n)?'':'disabled'} data-action="visit" data-index="${n.c}" title="${placeName(n)}${k?' or '+altName(n):''}" aria-label="${placeName(n)}${also}, day ${n.r+1}${trail.includes(n)?', visited':''}">${landmark(n.type,n.enemy||n.material)}${badge}</button>`}).join('')+
- `</div><aside><small>Act ${a.numeral} · Day ${trail.length+1} of ${road.length}${asc?' · Ascension '+asc:''}</small><h2>${a.name}</h2><p>Travel upward. Choose a gold-rimmed stop.</p>`+
+ `</div><aside><small>Act ${a.numeral} · Day ${trail.length+1} of ${road.length}${asc?' · Ascension '+asc:''}</small><h2>${a.name}</h2><p>${partner>=0?'Double Ink · '+heroes[partner][0]+'<br>':''}Travel upward. Choose a gold-rimmed stop.</p>`+
  `<div class="bossahead">${landmark('boss',bossOf())}<span><small>Waiting at the end of the road</small><b>${beasts[bossOf()][0]}</b><br>${(beasts[bossOf()][4]||{}).hint||''}</span></div>`+
  open.slice().sort((a,b)=>a.x-b.x).map(n=>`<button class="route" data-action="visit" data-index="${n.c}">${landmark(n.type,n.enemy||n.material)}<span><b>${sites[n.type][1]} · ${road[n.r].length===1?'Center':['Left','Center','Right'][n.c]}</b><br>${n.material?placeName(n)+' · '+materials[n.material][2]:n.enemy?placeName(n)+' · '+sites[n.type][2]:sites[n.type][2]}${altOf(n)?`<br><i>or ${altName(n)}: ${altOf(n)==='hunt'?'its trophy and 30 gold':fairs[altOf(n)].text}</i>`:''}</span></button>`).join('')+
  '<div class="legend">'+Object.keys(sites).filter(type=>points.some(n=>n.type===type)).map(type=>`<span>${landmark(type)}${sites[type][1]}</span>`).join('')+Object.keys(fairs).filter(k=>points.some(n=>k==='hunt'?n.hunt:n.alt===k)).map(k=>`<span>${fairBadge(k,'key')}${fairs[k].name}</span>`).join('')+'</div><div class="choices"><button class="action" data-action="bestiary">Bestiary</button><button data-action="deeds" data-index="1">Book of Deeds</button></div></aside></section>'
@@ -1917,7 +1983,7 @@ function forkGo(k){
 // A fighter as this stop would build it (day scaling and ascension), without starting a fight.
 function previewFoe(id,st,n=node){
  const keep=scaling,u=uidNext
- scaling={scale:n.r+(acts[act-1].lift||0),bump:[asc>=2?1:0,asc>=7?2:0,asc>=10?3:0][st],tough:[1,asc>=1?1.15:1,asc>=3?1.15:1][st],many:false}
+ scaling={scale:n.r+(acts[act-1].lift||0),bump:[asc>=2?1:0,asc>=7?2:0,asc>=10?3:0][st],tough:(partner>=0?1.15:1)*[1,asc>=1?1.15:1,asc>=3?1.15:1][st],many:false}
  const f=makeFoe(id,false);scaling=keep;uidNext=u;return f
 }
 const pattern=f=>f.hits.map(h=>h[1]?h[0]+' '+h[1]:h[0]).join(', ')
@@ -2149,15 +2215,15 @@ function archive(){
 
 // Saving. The run is stored after every stop so a refresh resumes where it left off.
 // A fight in progress restarts from its first turn.
-const SAVE='gutenbergs-fable-run',ASC='gutenbergs-fable-ascension'
+const DUO='gutenbergs-fable-double-ink',SAVE='gutenbergs-fable-run',ASC='gutenbergs-fable-ascension'
 const store={get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},drop:k=>{try{localStorage.removeItem(k)}catch(e){}}}
 function save(screen,extra={}){
  if(!hero)return
- store.set(SAVE,{v:1,screen,heroIndex,deck,hp,maxHP,gold,owned,act,battles,asc,removeCost,seen,stage,belt,look,sealsAtStart,sealsShown,tally,...extra,
+ store.set(partner>=0?DUO:SAVE,{v:1,partner,screen,heroIndex,deck,hp,maxHP,gold,owned,act,battles,asc,removeCost,seen,stage,belt,look,sealsAtStart,sealsShown,tally,...extra,
   road:road.map(row=>row.map(({next,...n})=>({...n,next:next.map(m=>m.c)}))),trail:trail.map(n=>[n.r,n.c])})
 }
 const saved=()=>!!store.get(SAVE)
-const clearSave=()=>store.drop(SAVE)
+const clearSave=()=>store.drop(partner>=0?DUO:SAVE)
 // A fight in progress is saved right after each card, ability and potion resolves and at the start of each turn, so a
 // reload continues it exactly where it stood: same hand, draw pile, intents, statuses and resources. ending marks a turn
 // that End Turn had locked; on resume that enemy phase plays out again from the same state, so nothing can be redone.
@@ -2185,8 +2251,9 @@ function resumeFight(c){
     return true
   }catch(e){console.warn('Saved fight could not be restored',e);return false}
 }
-function resume(){
- const s=store.get(SAVE)
+function resume(double=false){
+ const s=store.get(double?DUO:SAVE)
+ partner=double&&s?s.partner:-1
  if(!s){title();return}
  ;({heroIndex,deck,hp,maxHP,gold,owned,act,battles,asc,removeCost,seen,stage}=s)
  // Saves from before the tally start it empty.
@@ -2371,7 +2438,9 @@ function pickAsc(h,step){const a=store.get(ASC)||{};a.pick=a.pick||{};a.pick[h]=
 
 // A single listener also handles controls created after a screen change.
 const actions = new Map(Object.entries({
-  menu, archive, bestiary, start, play, take, visit, claim, forget, gild, buy, choose, resume,
+  menu, archive, bestiary, start, play, take, visit, claim, forget, gild, buy, choose, resume:()=>resume(),
+  title, duo:()=>pairMenu(), lead:pairMenu, pair:n=>start(Math.floor(n/heroes.length),n%heroes.length),
+  doublecontinue:()=>resume(true), ink:openInk, write:writeSignature,
   pick: picked, target: aimAt, end: endTurn, arts: openArts, useart: useArt, deck: inspect, buyrelic: buyRelic, erasebuy: eraseBuy,
   pickskip: () => { if (phase==='pick') { phase='busy'; picking.back() } },
   leave: () => ['shop','press','alchemist','cursed'].includes(phase) && chart(),
@@ -2390,7 +2459,7 @@ const actions = new Map(Object.entries({
   abandon: () => { modal.close(); clearSave(); title() },
   relics: () => show('<h2>Relics</h2>'+owned.map(i=>relicTile(i)).join('')+'<h2>Potion belt</h2>'+beltView()+'<p>Use a potion during your turn from the belt beside your hero ability.</p>'),
   heal: () => phase==='rest' && restHeal(),
-  again: () => phase==='finished' && hero && start(heroIndex)
+  again: () => phase==='finished' && hero && start(heroIndex,partner)
 }))
 document.addEventListener('click', event => {
   const button = event.target.closest('button[data-action]')
@@ -2410,7 +2479,11 @@ main.querySelector('#startup').remove()
 const titleMarkup=main.innerHTML
 function title(){
   phase='title'
+  partner=-1
   main.innerHTML=titleMarkup
+  main.querySelector('[data-action="menu"]').insertAdjacentHTML('afterend',
+    (store.get(DUO)?'<button class="action" data-action="doublecontinue">Continue Double Ink</button>':'')+
+    '<button data-action="duo">'+(store.get(DUO)?'New Double Ink tale':'Double Ink · Two heroes')+'</button>')
   if(saved()){
     const nav=main.querySelector('.cover nav'),begin=nav.querySelector('[data-action="menu"]')
     begin.classList.remove('action');begin.textContent='Begin a new tale'
